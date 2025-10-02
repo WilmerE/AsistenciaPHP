@@ -1,0 +1,164 @@
+<?php
+// Controlador encargado de la autenticación de usuarios (login, registro, logout)
+class AuthController extends Controller {
+    // Modelo de usuario para operaciones de base de datos
+    private $userModel;
+
+    // Constructor: carga el modelo AuthUser (base)
+    public function __construct() {
+        $this->userModel = $this->loadModel('AuthUser');
+    }
+
+    // Muestra el formulario de login y procesa el inicio de sesión
+    public function login() {
+        // Si el formulario fue enviado por POST
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $username = $_POST['username'];
+            $password = $_POST['password'];
+
+            // Verifica las credenciales con el modelo
+            $user = $this->userModel->login($username, $password);
+            if ($user) {
+                // Si el login es correcto, guarda datos en sesión y redirige al dashboard
+                $_SESSION['user_id'] = $user['id'];
+                $_SESSION['username'] = $user['username'];
+                $_SESSION['first_name'] = $user['first_name'];
+                $_SESSION['last_name'] = $user['last_name'];
+                $_SESSION['full_name'] = $user['first_name'] . ' ' . $user['last_name'];
+                header("Location: /dashboard/index");
+                exit;
+            } else {
+                // Si falla, muestra mensaje de error
+                $error = "Usuario o contraseña incorrectos";
+                require __DIR__ . '/../views/auth/login.php';
+            }
+        } else {
+            // Si es GET, solo muestra el formulario
+            require __DIR__ . '/../views/auth/login.php';
+        }
+    }
+
+
+    // Cierra la sesión del usuario y redirige al login
+    public function logout() {
+        session_destroy();
+        header("Location: /auth/login");
+        exit;
+    }
+
+    // Muestra el formulario para crear un grupo/rol y asignar permisos en el mismo paso
+    public function groupCreate() {
+        // Obtener todos los permisos para mostrar en el formulario
+        $permissions = $this->userModel->getAllPermissions();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $name = trim($_POST['name']);
+            if ($name === '') {
+                $error = "El nombre del grupo no puede estar vacío.";
+                require __DIR__ . '/../views/auth/group_create.php';
+                return;
+            }
+            // Verifica si el grupo ya existe
+            $stmt = $this->userModel->getDb()->prepare("SELECT id FROM auth_group WHERE name = ?");
+            $stmt->execute([$name]);
+            if ($stmt->fetch()) {
+                $error = "El grupo ya existe.";
+                require __DIR__ . '/../views/auth/group_create.php';
+                return;
+            }
+            // Inserta el grupo
+            $stmt = $this->userModel->getDb()->prepare("INSERT INTO auth_group (name) VALUES (?)");
+            $stmt->execute([$name]);
+            $groupId = $this->userModel->getDb()->lastInsertId();
+            // Asigna los permisos seleccionados al grupo
+            if (!empty($_POST['permissions']) && is_array($_POST['permissions'])) {
+                foreach ($_POST['permissions'] as $permId) {
+                    $stmt = $this->userModel->getDb()->prepare("INSERT INTO auth_group_permissions (group_id, permission_id) VALUES (?, ?)");
+                    $stmt->execute([$groupId, $permId]);
+                }
+            }
+            header("Location: /auth/register");
+            exit;
+        } else {
+            require __DIR__ . '/../views/auth/group_create.php';
+        }
+    }
+
+    // Muestra el formulario para asignar permisos a un grupo/rol y guarda los cambios
+    public function groupPermissions() {
+        // Obtener todos los grupos y permisos
+        $groups = $this->userModel->getAllGroups();
+        $permissions = $this->userModel->getAllPermissions();
+        $group_permissions = [];
+        $selected_group = null;
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $selected_group = $_POST['group_id'];
+            if (!$selected_group) {
+                $error = "Debes seleccionar un grupo.";
+                require __DIR__ . '/../views/auth/group_permissions.php';
+                return;
+            }
+            // Elimina permisos actuales del grupo
+            $stmt = $this->userModel->getDb()->prepare("DELETE FROM auth_group_permissions WHERE group_id = ?");
+            $stmt->execute([$selected_group]);
+            // Asigna los nuevos permisos seleccionados
+            if (!empty($_POST['permissions']) && is_array($_POST['permissions'])) {
+                foreach ($_POST['permissions'] as $permId) {
+                    $stmt = $this->userModel->getDb()->prepare("INSERT INTO auth_group_permissions (group_id, permission_id) VALUES (?, ?)");
+                    $stmt->execute([$selected_group, $permId]);
+                }
+                $group_permissions = $_POST['permissions'];
+            } else {
+                $group_permissions = [];
+            }
+            $msg = "Permisos actualizados correctamente.";
+            require __DIR__ . '/../views/auth/group_permissions.php';
+            return;
+        } elseif (isset($_GET['group_id'])) {
+            // Si se seleccionó un grupo por GET, cargar sus permisos actuales
+            $selected_group = $_GET['group_id'];
+            $stmt = $this->userModel->getDb()->prepare("SELECT permission_id FROM auth_group_permissions WHERE group_id = ?");
+            $stmt->execute([$selected_group]);
+            $group_permissions = array_column($stmt->fetchAll(), 'permission_id');
+        }
+        require __DIR__ . '/../views/auth/group_permissions.php';
+    }
+
+    // Registro centralizado de usuarios de cualquier tipo
+    public function registerUser() {
+        $error = null;
+        $groups = $this->userModel->getAllGroups();
+        $permissions = $this->userModel->getAllPermissions();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            // Validación básica
+            if ($_POST['password'] !== $_POST['password_confirm']) {
+                $error = "Las contraseñas no coinciden";
+                require __DIR__ . '/../views/auth/register_user.php';
+                return;
+            }
+            $tipo = $_POST['tipo_usuario'];
+            // Crear usuario base
+            $userModel = $this->loadModel('AuthUser');
+            $userId = $userModel->register($_POST);
+            // Según tipo, crear registro extra y relacionar con la tabla correspondiente
+            if ($tipo === 'administrador') {
+                $admModel = $this->loadModel('Administrador');
+                $admModel->register(['user_ptr_id' => $userId]);
+            } elseif ($tipo === 'docente') {
+                $docModel = $this->loadModel('Docente');
+                $docModel->register(['user_ptr_id' => $userId]);
+            } elseif ($tipo === 'encargado') {
+                $encModel = $this->loadModel('Encargado');
+                $encModel->register(['user_ptr_id' => $userId]);
+            } elseif ($tipo === 'estudiante') {
+                $estModel = $this->loadModel('Estudiante');
+                $estModel->register(['user_ptr_id' => $userId]);
+            }
+            header("Location: /auth/login");
+            exit;
+        } else {
+            require __DIR__ . '/../views/auth/register_user.php';
+        }
+    }
+}
+?>

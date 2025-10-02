@@ -1,0 +1,192 @@
+<?php
+// Modelo base para la tabla auth_user
+class AuthUser extends Model {
+    protected $table = 'auth_user';
+    // Métodos comunes para todos los usuarios
+    public function findById($id) {
+        $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE id=?");
+        $stmt->execute([$id]);
+        return $stmt->fetch();
+    }
+    public function findByUsername($username) {
+        $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE username=?");
+        $stmt->execute([$username]);
+        return $stmt->fetch();
+    }
+    // Registra un nuevo usuario y lo asocia a un grupo y permisos
+    public function register($data) {
+        $sql = "INSERT INTO {$this->table} (username, password, email, first_name, last_name, fecha_nacimiento, genero, is_staff, is_active, is_superuser) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        $stmt = $this->db->prepare($sql);
+        $hash = password_hash($data['password'], PASSWORD_DEFAULT);
+        $stmt->execute([
+            $data['username'],
+            $hash,
+            $data['email'] ?? null,
+            $data['first_name'] ?? null,
+            $data['last_name'] ?? null,
+            $data['fecha_nacimiento'] ?? null,
+            $data['genero'] ?? null,
+            !empty($data['is_staff']) ? 1 : 0,
+            isset($data['is_active']) ? 1 : 0,
+            !empty($data['is_superuser']) ? 1 : 0
+        ]);
+        $userId = $this->db->lastInsertId();
+        // Asigna grupo si se seleccionó
+        if (!empty($data['group_id'])) {
+            $this->assignGroup($userId, $data['group_id']);
+        }
+        // Asigna permisos individuales si se seleccionaron
+        if (!empty($data['permissions']) && is_array($data['permissions'])) {
+            foreach ($data['permissions'] as $permId) {
+                $this->assignPermission($userId, $permId);
+            }
+        }
+        // Inserta direcciones si se recibieron
+        if (!empty($data['tipo_direccion']) && !empty($data['direccion']) && is_array($data['direccion'])) {
+            foreach ($data['direccion'] as $i => $dir) {
+                $tipo = $data['tipo_direccion'][$i] ?? null;
+                if ($dir && $tipo) {
+                    $stmt = $this->db->prepare("INSERT INTO direccion (tipo_direccion, direccion, user_id) VALUES (?, ?, ?)");
+                    $stmt->execute([$tipo, $dir, $userId]);
+                }
+            }
+        }
+        // Inserta teléfonos si se recibieron
+        if (!empty($data['tipo_telefono']) && !empty($data['telefono']) && is_array($data['telefono'])) {
+            foreach ($data['telefono'] as $i => $tel) {
+                $tipo = $data['tipo_telefono'][$i] ?? null;
+                if ($tel && $tipo) {
+                    $stmt = $this->db->prepare("INSERT INTO telefono (tipo_telefono, numero, user_id) VALUES (?, ?, ?)");
+                    $stmt->execute([$tipo, $tel, $userId]);
+                }
+            }
+        }
+        return $userId;
+    }
+    // Asigna un grupo a un usuario
+    public function assignGroup($userId, $groupId) {
+        $sql = "INSERT INTO auth_user_groups (user_id, group_id) VALUES (?, ?)";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([$userId, $groupId]);
+    }
+
+    // Asigna un permiso individual a un usuario
+    public function assignPermission($userId, $permId) {
+        $sql = "INSERT INTO auth_user_user_permissions (user_id, permission_id) VALUES (?, ?)";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([$userId, $permId]);
+    }
+    // Login de usuario (verifica contraseña y actualiza último login)
+    public function login($username, $password) {
+        $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE username=? AND is_active=1 LIMIT 1");
+        $stmt->execute([$username]);
+        $user = $stmt->fetch();
+        if ($user && password_verify($password, $user['password'])) {
+            $this->db->prepare("UPDATE {$this->table} SET last_login=NOW() WHERE id=?")
+                     ->execute([$user['id']]);
+            return $user;
+        }
+        return false;
+    }
+    // Obtiene todos los grupos disponibles
+    public function getAllGroups() {
+        $stmt = $this->db->query("SELECT * FROM auth_group ORDER BY name");
+        return $stmt->fetchAll();
+    }
+
+    // Obtiene todos los permisos disponibles
+    public function getAllPermissions() {
+        $stmt = $this->db->query("SELECT * FROM auth_permission ORDER BY name");
+        return $stmt->fetchAll();
+    }
+    // Obtener direcciones del usuario
+    public function getDirecciones($userId) {
+        $stmt = $this->db->prepare("SELECT * FROM direccion WHERE user_id=?");
+        $stmt->execute([$userId]);
+        return $stmt->fetchAll();
+    }
+    // Obtener teléfonos del usuario
+    public function getTelefonos($userId) {
+        $stmt = $this->db->prepare("SELECT * FROM telefono WHERE user_id=?");
+        $stmt->execute([$userId]);
+        return $stmt->fetchAll();
+    }
+    // Obtener grupo del usuario
+    public function getUserGroup($userId) {
+        $stmt = $this->db->prepare("SELECT group_id FROM auth_user_groups WHERE user_id=?");
+        $stmt->execute([$userId]);
+        $row = $stmt->fetch();
+        return $row ? $row['group_id'] : null;
+    }
+    // Obtener permisos individuales del usuario
+    public function getUserPermissions($userId) {
+        $stmt = $this->db->prepare("SELECT permission_id FROM auth_user_user_permissions WHERE user_id=?");
+        $stmt->execute([$userId]);
+        return array_column($stmt->fetchAll(), 'permission_id');
+    }
+    // Actualizar datos básicos del usuario
+    public function updateUser($userId, $data) {
+        $sql = "UPDATE {$this->table} SET email=?, first_name=?, last_name=?, fecha_nacimiento=?, genero=?, is_staff=?, is_active=?, is_superuser=? WHERE id=?";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            $data['email'] ?? null,
+            $data['first_name'] ?? null,
+            $data['last_name'] ?? null,
+            $data['fecha_nacimiento'] ?? null,
+            $data['genero'] ?? null,
+            !empty($data['is_staff']) ? 1 : 0,
+            isset($data['is_active']) ? 1 : 0,
+            !empty($data['is_superuser']) ? 1 : 0,
+            $userId
+        ]);
+    }
+    // Actualizar direcciones (elimina y vuelve a insertar)
+    public function updateDirecciones($userId, $data) {
+        $this->db->prepare("DELETE FROM direccion WHERE user_id=?")->execute([$userId]);
+        if (!empty($data['tipo_direccion']) && !empty($data['direccion']) && is_array($data['direccion'])) {
+            foreach ($data['direccion'] as $i => $dir) {
+                $tipo = $data['tipo_direccion'][$i] ?? null;
+                if ($dir && $tipo) {
+                    $stmt = $this->db->prepare("INSERT INTO direccion (tipo_direccion, direccion, user_id) VALUES (?, ?, ?)");
+                    $stmt->execute([$tipo, $dir, $userId]);
+                }
+            }
+        }
+    }
+    // Actualizar teléfonos (elimina y vuelve a insertar)
+    public function updateTelefonos($userId, $data) {
+        $this->db->prepare("DELETE FROM telefono WHERE user_id=?")->execute([$userId]);
+        if (!empty($data['tipo_telefono']) && !empty($data['telefono']) && is_array($data['telefono'])) {
+            foreach ($data['telefono'] as $i => $tel) {
+                $tipo = $data['tipo_telefono'][$i] ?? null;
+                if ($tel && $tipo) {
+                    $stmt = $this->db->prepare("INSERT INTO telefono (tipo_telefono, numero, user_id) VALUES (?, ?, ?)");
+                    $stmt->execute([$tipo, $tel, $userId]);
+                }
+            }
+        }
+    }
+    // Actualizar grupo (elimina y vuelve a insertar)
+    public function updateUserGroup($userId, $groupId) {
+        $this->db->prepare("DELETE FROM auth_user_groups WHERE user_id=?")->execute([$userId]);
+        if ($groupId) {
+            $stmt = $this->db->prepare("INSERT INTO auth_user_groups (user_id, group_id) VALUES (?, ?)");
+            $stmt->execute([$userId, $groupId]);
+        }
+    }
+    // Actualizar permisos individuales (elimina y vuelve a insertar)
+    public function updateUserPermissions($userId, $permissions) {
+        $this->db->prepare("DELETE FROM auth_user_user_permissions WHERE user_id=?")->execute([$userId]);
+        if (!empty($permissions) && is_array($permissions)) {
+            foreach ($permissions as $permId) {
+                $stmt = $this->db->prepare("INSERT INTO auth_user_user_permissions (user_id, permission_id) VALUES (?, ?)");
+                $stmt->execute([$userId, $permId]);
+            }
+        }
+    }
+    // Actualizar flags avanzados
+    public function updateFlags($userId, $data) {
+        // Ya se actualizan en updateUser, este método es placeholder si se requiere lógica extra
+    }
+    // ...otros métodos comunes...
+}
