@@ -6,7 +6,7 @@ class Encargado extends AuthUser {
     // ...agrega aquí los métodos específicos...
 
     public function register($data) {
-        $stmt = $this->db->prepare("INSERT INTO encargado (user_ptr_id) VALUES (?)");
-        $stmt->execute([$data['user_ptr_id']]);
+        $stmt = $this->db->prepare("INSERT INTO encargado (user_ptr_id, dpi) VALUES (?, ?)");
+        $stmt->execute([$data['user_ptr_id'], $data['dpi']]);
     }
 }

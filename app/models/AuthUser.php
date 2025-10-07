@@ -41,21 +41,24 @@ class AuthUser extends Model {
                 $this->assignPermission($userId, $permId);
             }
         }
-        // Inserta direcciones si se recibieron
+        // Inserta direcciones si se recibieron y son válidas
         if (!empty($data['tipo_direccion']) && !empty($data['direccion']) && is_array($data['direccion'])) {
             foreach ($data['direccion'] as $i => $dir) {
                 $tipo = $data['tipo_direccion'][$i] ?? null;
-                if ($dir && $tipo) {
+                // Depuración: log de valores
+                error_log('Intentando insertar direccion: tipo=' . var_export($tipo, true) . ', direccion=' . var_export($dir, true));
+                // Validar: tipo debe ser C, T u O y dirección no puede ser nula ni vacía
+                if (in_array($tipo, ['C','T','O']) && !is_null($dir) && trim($dir) !== '') {
                     $stmt = $this->db->prepare("INSERT INTO direccion (tipo_direccion, direccion, user_id) VALUES (?, ?, ?)");
                     $stmt->execute([$tipo, $dir, $userId]);
                 }
             }
         }
-        // Inserta teléfonos si se recibieron
+        // Inserta teléfonos si se recibieron y son válidos
         if (!empty($data['tipo_telefono']) && !empty($data['telefono']) && is_array($data['telefono'])) {
             foreach ($data['telefono'] as $i => $tel) {
                 $tipo = $data['tipo_telefono'][$i] ?? null;
-                if ($tel && $tipo) {
+                if (in_array($tipo, ['C','T','O']) && !is_null($tel) && trim($tel) !== '') {
                     $stmt = $this->db->prepare("INSERT INTO telefono (tipo_telefono, numero, user_id) VALUES (?, ?, ?)");
                     $stmt->execute([$tipo, $tel, $userId]);
                 }
@@ -99,13 +102,33 @@ class AuthUser extends Model {
         $stmt = $this->db->query("SELECT * FROM auth_permission ORDER BY name");
         return $stmt->fetchAll();
     }
-    // Obtener direcciones del usuario
+    // Consulta por ID
+    public function getById($id) {
+        $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE id=?");
+        $stmt->execute([$id]);
+        return $stmt->fetch();
+    }
+    // Consulta todos los usuarios
+    public function getAll() {
+        return $this->db->query("SELECT * FROM {$this->table}")->fetchAll();
+    }
+    // Agregar dirección
+    public function addDireccion($userId, $tipo, $direccion) {
+        $stmt = $this->db->prepare("INSERT INTO direccion (tipo_direccion, direccion, user_id) VALUES (?, ?, ?)");
+        $stmt->execute([$tipo, $direccion, $userId]);
+    }
+    // Agregar teléfono
+    public function addTelefono($userId, $tipo, $numero) {
+        $stmt = $this->db->prepare("INSERT INTO telefono (tipo_telefono, numero, user_id) VALUES (?, ?, ?)");
+        $stmt->execute([$tipo, $numero, $userId]);
+    }
+    // Obtener direcciones
     public function getDirecciones($userId) {
         $stmt = $this->db->prepare("SELECT * FROM direccion WHERE user_id=?");
         $stmt->execute([$userId]);
         return $stmt->fetchAll();
     }
-    // Obtener teléfonos del usuario
+    // Obtener teléfonos
     public function getTelefonos($userId) {
         $stmt = $this->db->prepare("SELECT * FROM telefono WHERE user_id=?");
         $stmt->execute([$userId]);

@@ -15,12 +15,12 @@
       var div = document.createElement('div');
       div.className = 'inline-group';
       div.innerHTML = `
-        <select name="tipo_direccion[]" required>
+        <select name="tipo_direccion[]">
           <option value="C">Casa</option>
           <option value="T">Trabajo</option>
           <option value="O">Otro</option>
         </select>
-        <input type="text" name="direccion[]" placeholder="Dirección" required>
+        <input type="text" name="direccion[]" placeholder="Dirección">
         <button type="button" onclick="this.parentNode.remove();">Eliminar</button>
       `;
       container.appendChild(div);
@@ -30,12 +30,12 @@
       var div = document.createElement('div');
       div.className = 'inline-group';
       div.innerHTML = `
-        <select name="tipo_telefono[]" required>
+        <select name="tipo_telefono[]">
           <option value="C">Casa</option>
           <option value="T">Trabajo</option>
           <option value="O">Otro</option>
         </select>
-        <input type="text" name="telefono[]" placeholder="Número" required>
+        <input type="text" name="telefono[]" placeholder="Número">
         <button type="button" onclick="this.parentNode.remove();">Eliminar</button>
       `;
       container.appendChild(div);
@@ -69,7 +69,7 @@
 <body>
 <h1><?= isset($user) ? 'Editar usuario' : 'Registro de usuario' ?></h1>
 <?php if (isset($error)) echo "<p style='color:red'>$error</p>"; ?>
-<form method="post">
+<form method="post" enctype="multipart/form-data">
   <!-- Datos personales -->
   <fieldset style="margin-top:15px;">
     <legend>Datos personales</legend>
@@ -79,8 +79,21 @@
     <label>Nombre: <input type="text" name="first_name" id="first_name" value="<?= isset($user) ? htmlspecialchars($user['first_name']) : '' ?>"></label><br>
     <label>Apellido: <input type="text" name="last_name" id="last_name" value="<?= isset($user) ? htmlspecialchars($user['last_name']) : '' ?>"></label><br>
     <?php if (!isset($user)): ?>
-    <label>Contraseña: <input type="password" name="password" required></label><br>
-    <label>Confirmar: <input type="password" name="password_confirm" required></label><br>
+    <label>Contraseña: <input type="password" name="password" id="password" required></label><br>
+    <label>Confirmar: <input type="password" name="password_confirm" id="password_confirm" required></label>
+    <span id="password-match-msg" style="color:red; display:none;">Las contraseñas no coinciden</span><br>
+    <script>
+    document.getElementById('password_confirm').addEventListener('input', function() {
+      var pass = document.getElementById('password').value;
+      var confirm = this.value;
+      var msg = document.getElementById('password-match-msg');
+      if (pass && confirm && pass !== confirm) {
+        msg.style.display = 'inline';
+      } else {
+        msg.style.display = 'none';
+      }
+    });
+    </script>
     <?php endif; ?>
     <label>Fecha de nacimiento: <input type="date" name="fecha_nacimiento" id="fecha_nacimiento" required value="<?= isset($user) ? htmlspecialchars($user['fecha_nacimiento']) : '' ?>"></label><br>
     <label>Género:
@@ -91,15 +104,52 @@
       </select>
     </label><br>
     <label>Tipo de usuario:
-      <select name="tipo_usuario" id="tipo_usuario" onchange="document.getElementById('colaborador-extra').style.display = this.value === 'colaborador' ? 'block' : 'none';">
+      <select name="tipo_usuario" id="tipo_usuario" onchange="mostrarCampoDPI()">
         <option value="">-- Selecciona tipo --</option>
         <option value="administrador" <?= (isset($user) && $user['tipo_usuario'] == 'administrador') ? 'selected' : '' ?>>Administrador</option>
         <option value="docente" <?= (isset($user) && $user['tipo_usuario'] == 'docente') ? 'selected' : '' ?>>Docente</option>
         <option value="encargado" <?= (isset($user) && $user['tipo_usuario'] == 'encargado') ? 'selected' : '' ?>>Encargado</option>
         <option value="estudiante" <?= (isset($user) && $user['tipo_usuario'] == 'estudiante') ? 'selected' : '' ?>>Estudiante</option>
-        <option value="colaborador" <?= (isset($user) && $user['tipo_usuario'] == 'colaborador') ? 'selected' : '' ?>>Colaborador</option>
       </select>
     </label><br>
+    <div id="campo-dpi" style="display:none; margin-bottom:10px;">
+      <label>DPI: <input type="text" name="dpi" id="dpi" maxlength="13" pattern="[0-9]{13}"></label>
+    </div>
+    <div id="estudiante-extra" style="display:none; margin-bottom:10px;">
+      <label>Foto de perfil:
+        <input type="file" name="foto_perfil" accept="image/*">
+        <small>Si no subes una foto, se usará <b>no_profile.jpg</b></small>
+      </label><br>
+      <label>Descripción:<br>
+        <textarea name="descripcion" rows="4" cols="50" placeholder="Ejemplo: carrera, grado, sección, número de carné, etc..."></textarea>
+      </label>
+    </div>
+    <script>
+    function mostrarCampoDPI() {
+      var tipo = document.getElementById('tipo_usuario').value;
+      var campoDPI = document.getElementById('campo-dpi');
+      if (tipo === 'administrador' || tipo === 'docente' || tipo === 'encargado') {
+        campoDPI.style.display = 'block';
+        document.getElementById('dpi').required = true;
+      } else {
+        campoDPI.style.display = 'none';
+        document.getElementById('dpi').required = false;
+      }
+    }
+    function mostrarCamposEstudiante() {
+      var tipo = document.getElementById('tipo_usuario').value;
+      var extra = document.getElementById('estudiante-extra');
+      extra.style.display = (tipo === 'estudiante') ? 'block' : 'none';
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+      mostrarCampoDPI();
+      mostrarCamposEstudiante();
+    });
+    document.getElementById('tipo_usuario').addEventListener('change', function() {
+      mostrarCampoDPI();
+      mostrarCamposEstudiante();
+    });
+    </script>
   </fieldset>
 
   <!-- Sección de direcciones -->
@@ -109,23 +159,23 @@
       <?php if (isset($direcciones) && count($direcciones) > 0): ?>
         <?php foreach ($direcciones as $dir): ?>
           <div class="inline-group">
-            <select name="tipo_direccion[]" required>
+            <select name="tipo_direccion[]">
               <option value="C" <?= $dir['tipo_direccion'] == 'C' ? 'selected' : '' ?>>Casa</option>
               <option value="T" <?= $dir['tipo_direccion'] == 'T' ? 'selected' : '' ?>>Trabajo</option>
               <option value="O" <?= $dir['tipo_direccion'] == 'O' ? 'selected' : '' ?>>Otro</option>
             </select>
-            <input type="text" name="direccion[]" placeholder="Dirección" required value="<?= htmlspecialchars($dir['direccion']) ?>">
+            <input type="text" name="direccion[]" placeholder="Dirección" value="<?= htmlspecialchars($dir['direccion']) ?>">
             <button type="button" onclick="this.parentNode.remove();">Eliminar</button>
           </div>
         <?php endforeach; ?>
       <?php else: ?>
         <div class="inline-group">
-          <select name="tipo_direccion[]" required>
+          <select name="tipo_direccion[]">
             <option value="C">Casa</option>
             <option value="T">Trabajo</option>
             <option value="O">Otro</option>
           </select>
-          <input type="text" name="direccion[]" placeholder="Dirección" required>
+          <input type="text" name="direccion[]" placeholder="Dirección">
           <button type="button" onclick="this.parentNode.remove();">Eliminar</button>
         </div>
       <?php endif; ?>
@@ -140,23 +190,23 @@
       <?php if (isset($telefonos) && count($telefonos) > 0): ?>
         <?php foreach ($telefonos as $tel): ?>
           <div class="inline-group">
-            <select name="tipo_telefono[]" required>
+            <select name="tipo_telefono[]">
               <option value="C" <?= $tel['tipo_telefono'] == 'C' ? 'selected' : '' ?>>Casa</option>
               <option value="T" <?= $tel['tipo_telefono'] == 'T' ? 'selected' : '' ?>>Trabajo</option>
               <option value="O" <?= $tel['tipo_telefono'] == 'O' ? 'selected' : '' ?>>Otro</option>
             </select>
-            <input type="text" name="telefono[]" placeholder="Número" required value="<?= htmlspecialchars($tel['numero']) ?>">
+            <input type="text" name="telefono[]" placeholder="Número" value="<?= htmlspecialchars($tel['numero']) ?>">
             <button type="button" onclick="this.parentNode.remove();">Eliminar</button>
           </div>
         <?php endforeach; ?>
       <?php else: ?>
         <div class="inline-group">
-          <select name="tipo_telefono[]" required>
+          <select name="tipo_telefono[]">
             <option value="C">Casa</option>
             <option value="T">Trabajo</option>
             <option value="O">Otro</option>
           </select>
-          <input type="text" name="telefono[]" placeholder="Número" required>
+          <input type="text" name="telefono[]" placeholder="Número">
           <button type="button" onclick="this.parentNode.remove();">Eliminar</button>
         </div>
       <?php endif; ?>

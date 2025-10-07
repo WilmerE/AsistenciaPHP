@@ -9,8 +9,8 @@ class Administrador extends AuthUser {
         return $stmt->fetchColumn();
     }
     public function register($data) {
-        $stmt = $this->db->prepare("INSERT INTO administrador (user_ptr_id) VALUES (?)");
-        $stmt->execute([$data['user_ptr_id']]);
+        $stmt = $this->db->prepare("INSERT INTO administrador (user_ptr_id, dpi) VALUES (?, ?)");
+        $stmt->execute([$data['user_ptr_id'], $data['dpi']]);
     }
     // ...otros métodos específicos...
 }

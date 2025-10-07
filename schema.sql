@@ -280,6 +280,23 @@ CREATE TABLE `telefono` (
   `user_id` int NOT NULL
 ) ;
 
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `estudiante_encargado`
+--
+
+CREATE TABLE `estudiante_encargado` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `estudiante_id` int NOT NULL,
+  `encargado_id` int NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_estudiante` (`estudiante_id`),
+  KEY `fk_encargado` (`encargado_id`),
+  CONSTRAINT `fk_estudiante` FOREIGN KEY (`estudiante_id`) REFERENCES `estudiante` (`user_ptr_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_encargado` FOREIGN KEY (`encargado_id`) REFERENCES `encargado` (`user_ptr_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 --
 -- Índices para tablas volcadas
 --
@@ -398,6 +415,14 @@ ALTER TABLE `telefono`
   ADD KEY `fk_telefono_user` (`user_id`);
 
 --
+-- Indices de la tabla `estudiante_encargado`
+--
+ALTER TABLE `estudiante_encargado`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `fk_estudiante` (`estudiante_id`),
+  ADD KEY `fk_encargado` (`encargado_id`);
+
+--
 -- AUTO_INCREMENT de las tablas volcadas
 --
 
@@ -465,6 +490,12 @@ ALTER TABLE `direccion`
 -- AUTO_INCREMENT de la tabla `telefono`
 --
 ALTER TABLE `telefono`
+  MODIFY `id` int NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT de la tabla `estudiante_encargado`
+--
+ALTER TABLE `estudiante_encargado`
   MODIFY `id` int NOT NULL AUTO_INCREMENT;
 
 --
@@ -541,6 +572,13 @@ ALTER TABLE `estudiante`
 --
 ALTER TABLE `telefono`
   ADD CONSTRAINT `fk_telefono_user` FOREIGN KEY (`user_id`) REFERENCES `auth_user` (`id`) ON DELETE CASCADE;
+
+--
+-- Filtros para la tabla `estudiante_encargado`
+--
+ALTER TABLE `estudiante_encargado`
+  ADD CONSTRAINT `fk_estudiante` FOREIGN KEY (`estudiante_id`) REFERENCES `estudiante` (`user_ptr_id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_encargado` FOREIGN KEY (`encargado_id`) REFERENCES `encargado` (`user_ptr_id`) ON DELETE CASCADE;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

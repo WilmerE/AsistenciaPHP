@@ -129,6 +129,8 @@ class AuthController extends Controller {
         $error = null;
         $groups = $this->userModel->getAllGroups();
         $permissions = $this->userModel->getAllPermissions();
+        $direcciones = [];
+        $telefonos = [];
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Validación básica
             if ($_POST['password'] !== $_POST['password_confirm']) {
@@ -137,26 +139,84 @@ class AuthController extends Controller {
                 return;
             }
             $tipo = $_POST['tipo_usuario'];
-            // Crear usuario base
+            // Crear usuario base y asociar direcciones/teléfonos
             $userModel = $this->loadModel('AuthUser');
             $userId = $userModel->register($_POST);
             // Según tipo, crear registro extra y relacionar con la tabla correspondiente
             if ($tipo === 'administrador') {
                 $admModel = $this->loadModel('Administrador');
-                $admModel->register(['user_ptr_id' => $userId]);
+                $admModel->register(['user_ptr_id' => $userId, 'dpi' => $_POST['dpi']]);
             } elseif ($tipo === 'docente') {
                 $docModel = $this->loadModel('Docente');
-                $docModel->register(['user_ptr_id' => $userId]);
+                $docModel->register(['user_ptr_id' => $userId, 'dpi' => $_POST['dpi']]);
             } elseif ($tipo === 'encargado') {
                 $encModel = $this->loadModel('Encargado');
-                $encModel->register(['user_ptr_id' => $userId]);
+                $encModel->register(['user_ptr_id' => $userId, 'dpi' => $_POST['dpi']]);
             } elseif ($tipo === 'estudiante') {
+                // Manejo de foto de perfil
+                $foto = 'no_profile.jpg';
+                $foto_small = 'no_profile.jpg';
+                $foto_medium = 'no_profile.jpg';
+                $foto_large = 'no_profile.jpg';
+                if (isset($_FILES['foto_perfil']) && $_FILES['foto_perfil']['error'] === UPLOAD_ERR_OK) {
+                    $ext = strtolower(pathinfo($_FILES['foto_perfil']['name'], PATHINFO_EXTENSION));
+                    $nombreArchivo = uniqid('perfil_') . '.' . $ext;
+                    $rutaDestino = __DIR__ . '/../../uploads/perfiles/' . $nombreArchivo;
+                    if (move_uploaded_file($_FILES['foto_perfil']['tmp_name'], $rutaDestino)) {
+                        $foto = $nombreArchivo;
+                        // Crear versiones redimensionadas
+                        $sizes = [
+                            'small' => 64,
+                            'medium' => 128,
+                            'large' => 256
+                        ];
+                        foreach ($sizes as $key => $size) {
+                            $img = null;
+                            if ($ext === 'jpg' || $ext === 'jpeg') {
+                                $img = imagecreatefromjpeg($rutaDestino);
+                            } elseif ($ext === 'png') {
+                                $img = imagecreatefrompng($rutaDestino);
+                            } elseif ($ext === 'gif') {
+                                $img = imagecreatefromgif($rutaDestino);
+                            }
+                            if ($img) {
+                                $width = imagesx($img);
+                                $height = imagesy($img);
+                                $thumb = imagecreatetruecolor($size, $size);
+                                imagecopyresampled($thumb, $img, 0, 0, 0, 0, $size, $size, $width, $height);
+                                $nombreThumb = uniqid('perfil_' . $key . '_') . '.' . $ext;
+                                $rutaThumb = __DIR__ . '/../../uploads/perfiles/' . $nombreThumb;
+                                if ($ext === 'jpg' || $ext === 'jpeg') {
+                                    imagejpeg($thumb, $rutaThumb);
+                                } elseif ($ext === 'png') {
+                                    imagepng($thumb, $rutaThumb);
+                                } elseif ($ext === 'gif') {
+                                    imagegif($thumb, $rutaThumb);
+                                }
+                                imagedestroy($thumb);
+                                if ($key === 'small') $foto_small = $nombreThumb;
+                                if ($key === 'medium') $foto_medium = $nombreThumb;
+                                if ($key === 'large') $foto_large = $nombreThumb;
+                            }
+                            if ($img) imagedestroy($img);
+                        }
+                    }
+                }
+                $descripcion = $_POST['descripcion'] ?? '';
                 $estModel = $this->loadModel('Estudiante');
-                $estModel->register(['user_ptr_id' => $userId]);
+                $estModel->register([
+                    'user_ptr_id' => $userId,
+                    'foto_perfil' => $foto,
+                    'foto_perfil_small' => $foto_small,
+                    'foto_perfil_medium' => $foto_medium,
+                    'foto_perfil_large' => $foto_large,
+                    'descripcion' => $descripcion
+                ]);
             }
             header("Location: /auth/login");
             exit;
         } else {
+            // Para el registro, pasar grupos y permisos a la vista
             require __DIR__ . '/../views/auth/register_user.php';
         }
     }
