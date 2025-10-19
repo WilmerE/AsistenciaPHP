@@ -14,4 +14,9 @@ class Docente extends AuthUser {
         $stmt->execute([$userId]);
         return (bool) $stmt->fetchColumn();
     }
+    // Actualiza campos del docente para un usuario
+    public function updateForUser($userId, $dpi) {
+        $stmt = $this->db->prepare("UPDATE docente SET dpi=? WHERE user_ptr_id=?");
+        $stmt->execute([$dpi, $userId]);
+    }
 }

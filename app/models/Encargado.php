@@ -14,4 +14,9 @@ class Encargado extends AuthUser {
         $stmt->execute([$userId]);
         return (bool) $stmt->fetchColumn();
     }
+    // Actualiza campos del encargado para un usuario
+    public function updateForUser($userId, $dpi) {
+        $stmt = $this->db->prepare("UPDATE encargado SET dpi=? WHERE user_ptr_id=?");
+        $stmt->execute([$dpi, $userId]);
+    }
 }

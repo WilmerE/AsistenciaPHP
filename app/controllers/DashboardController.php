@@ -54,5 +54,93 @@ class DashboardController extends Controller {
 
         require __DIR__ . '/../views/dashboard/users_list.php';
     }
+
+    // Editar colaborador (mostrar formulario y procesar actualización)
+    public function editUser() {
+        $userModel = $this->loadModel('AuthUser');
+        $adminModel = $this->loadModel('Administrador');
+        $docModel = $this->loadModel('Docente');
+        $encModel = $this->loadModel('Encargado');
+        $estModel = $this->loadModel('Estudiante');
+
+        $id = $_GET['id'] ?? null;
+        if (!$id) {
+            header('Location: /dashboard/users');
+            exit;
+        }
+
+        $user = $userModel->getById($id);
+        if (!$user) {
+            header('Location: /dashboard/users');
+            exit;
+        }
+
+        // Determinar roles
+        $roles = [
+            'is_admin' => $adminModel->existsForUser($id),
+            'is_docente' => $docModel->existsForUser($id),
+            'is_encargado' => $encModel->existsForUser($id),
+            'is_estudiante' => $estModel->existsForUser($id)
+        ];
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            // Actualizar campos básicos
+            $userModel->updateUser($id, [
+                'email' => $_POST['email'] ?? null,
+                'first_name' => $_POST['first_name'] ?? null,
+                'last_name' => $_POST['last_name'] ?? null,
+                'fecha_nacimiento' => $_POST['fecha_nacimiento'] ?? null,
+                'genero' => $_POST['genero'] ?? null,
+                'is_staff' => isset($_POST['is_staff']) ? 1 : 0,
+                'is_active' => isset($_POST['is_active']) ? 1 : 0,
+                'is_superuser' => isset($_POST['is_superuser']) ? 1 : 0
+            ]);
+
+            // Actualizar DPI si corresponde
+            if (isset($_POST['dpi'])) {
+                if ($roles['is_admin']) $adminModel->updateForUser($id, $_POST['dpi']);
+                if ($roles['is_docente']) $docModel->updateForUser($id, $_POST['dpi']);
+                if ($roles['is_encargado']) $encModel->updateForUser($id, $_POST['dpi']);
+            }
+
+            // Actualizar estudiante
+            if ($roles['is_estudiante']) {
+                $descripcion = $_POST['descripcion'] ?? '';
+                // manejar foto si se sube
+                if (isset($_FILES['foto_perfil']) && $_FILES['foto_perfil']['error'] === UPLOAD_ERR_OK) {
+                    // delegar a auth controller lógica de subida? por simplicidad reusar código aquí
+                    $ext = strtolower(pathinfo($_FILES['foto_perfil']['name'], PATHINFO_EXTENSION));
+                    $nombreArchivo = uniqid('perfil_') . '.' . $ext;
+                    $rutaDestino = __DIR__ . '/../../uploads/perfiles/' . $nombreArchivo;
+                    if (move_uploaded_file($_FILES['foto_perfil']['tmp_name'], $rutaDestino)) {
+                        // generar versión small
+                        $foto_small = 'perfil_small_' . uniqid() . '.' . $ext;
+                        $img = null;
+                        if (in_array($ext, ['jpg','jpeg'])) $img = imagecreatefromjpeg($rutaDestino);
+                        if ($ext === 'png') $img = imagecreatefrompng($rutaDestino);
+                        if ($ext === 'gif') $img = imagecreatefromgif($rutaDestino);
+                        if ($img) {
+                            $thumb = imagecreatetruecolor(64,64);
+                            $width = imagesx($img); $height = imagesy($img);
+                            imagecopyresampled($thumb, $img, 0,0,0,0,64,64,$width,$height);
+                            if (in_array($ext, ['jpg','jpeg'])) imagejpeg($thumb, __DIR__ . '/../../uploads/perfiles/' . $foto_small);
+                            if ($ext === 'png') imagepng($thumb, __DIR__ . '/../../uploads/perfiles/' . $foto_small);
+                            if ($ext === 'gif') imagegif($thumb, __DIR__ . '/../../uploads/perfiles/' . $foto_small);
+                            imagedestroy($thumb);
+                            imagedestroy($img);
+                        }
+                        $estModel->updateForUser($id, ['foto_perfil' => $nombreArchivo, 'foto_perfil_small' => $foto_small, 'descripcion' => $descripcion]);
+                    }
+                } else {
+                    $estModel->updateForUser($id, ['descripcion' => $descripcion]);
+                }
+            }
+
+            header('Location: /dashboard/users');
+            exit;
+        }
+
+        require __DIR__ . '/../views/dashboard/edit_user.php';
+    }
 }
 ?>

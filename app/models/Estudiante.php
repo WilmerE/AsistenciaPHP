@@ -39,4 +39,33 @@ class Estudiante extends AuthUser {
         if ($fotoSmall) return '/uploads/perfiles/' . $fotoSmall;
         return '/uploads/perfiles/no_profile.jpg';
     }
+    // Actualiza campos del estudiante para un usuario (foto/descripción)
+    public function updateForUser($userId, $data) {
+        $fields = [];
+        $params = [];
+        if (isset($data['foto_perfil'])) {
+            $fields[] = 'foto_perfil = ?';
+            $params[] = $data['foto_perfil'];
+        }
+        if (isset($data['foto_perfil_small'])) {
+            $fields[] = 'foto_perfil_small = ?';
+            $params[] = $data['foto_perfil_small'];
+        }
+        if (isset($data['descripcion'])) {
+            $fields[] = 'descripcion = ?';
+            $params[] = $data['descripcion'];
+        }
+        if (count($fields) === 0) return;
+        $params[] = $userId;
+        $sql = 'UPDATE estudiante SET ' . implode(', ', $fields) . ' WHERE user_ptr_id = ?';
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+    }
+
+    // Devuelve la fila de estudiante por user_ptr_id
+    public function getByUserId($userId) {
+        $stmt = $this->db->prepare("SELECT * FROM estudiante WHERE user_ptr_id = ? LIMIT 1");
+        $stmt->execute([$userId]);
+        return $stmt->fetch();
+    }
 }

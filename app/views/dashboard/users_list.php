@@ -28,6 +28,7 @@
             <img class="avatar" src="<?= htmlspecialchars($u['avatar'] ?? '/uploads/perfiles/no_profile.jpg') ?>" alt="avatar">
             <strong><?= htmlspecialchars($u['first_name'] . ' ' . $u['last_name']) ?></strong>
             <div class="meta">Usuario: <?= htmlspecialchars($u['username']) ?> · Email: <?= htmlspecialchars($u['email']) ?></div>
+            <div style="margin-top:6px;"><a href="/dashboard/editUser?id=<?= urlencode($u['id']) ?>" class="btn" style="background:#28a745; padding:6px 10px; font-size:13px;">Editar</a></div>
           </div>
         <?php endforeach; ?>
       <?php endif; ?>
