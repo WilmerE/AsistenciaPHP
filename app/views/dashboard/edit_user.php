@@ -133,13 +133,28 @@
             avail.addEventListener('dblclick', function(){ moveSelected(avail, assigned); });
             assigned.addEventListener('dblclick', function(){ moveSelected(assigned, avail); });
 
-            // Filter available list by search
-            search.addEventListener('input', function(){
-              var q = (this.value || '').toLowerCase().trim();
-              Array.from(avail.options).forEach(function(o){
-                var txt = (o.textContent || o.innerText || '').toLowerCase();
-                o.style.display = (q === '' || txt.indexOf(q) !== -1) ? '' : 'none';
+            // Build an in-memory list of available students (id + label)
+            var allAvailable = Array.from(avail.options).map(function(o){ return { id: o.value, label: o.textContent || o.innerText }; });
+
+            function renderAvailable(filter) {
+              filter = (filter || '').toLowerCase().trim();
+              // compute assigned ids to exclude
+              var assignedIds = new Set(Array.from(assigned.options).map(function(o){ return String(o.value); }));
+              // clear
+              avail.innerHTML = '';
+              allAvailable.forEach(function(item){
+                if (assignedIds.has(String(item.id))) return; // skip assigned
+                if (filter && item.label.toLowerCase().indexOf(filter) === -1) return; // filter-out
+                var opt = document.createElement('option');
+                opt.value = item.id;
+                opt.textContent = item.label;
+                avail.appendChild(opt);
               });
+            }
+
+            // Real-time search: re-render available list on each input
+            search.addEventListener('input', function(){
+              renderAvailable(this.value);
             });
 
             // On form submit, ensure all assigned options are selected so they are submitted
