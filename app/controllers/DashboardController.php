@@ -83,6 +83,10 @@ class DashboardController extends Controller {
             'is_estudiante' => $estModel->existsForUser($id)
         ];
 
+        // Cargar direcciones y teléfonos existentes
+        $direcciones = $userModel->getDirecciones($id);
+        $telefonos = $userModel->getTelefonos($id);
+
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Actualizar campos básicos
             $userModel->updateUser($id, [
@@ -135,6 +139,10 @@ class DashboardController extends Controller {
                     $estModel->updateForUser($id, ['descripcion' => $descripcion]);
                 }
             }
+
+            // Actualizar direcciones y teléfonos (reemplaza todas)
+            $userModel->updateDirecciones($id, $_POST);
+            $userModel->updateTelefonos($id, $_POST);
 
             header('Location: /dashboard/users');
             exit;

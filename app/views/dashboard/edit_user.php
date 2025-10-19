@@ -61,6 +61,101 @@
       </label>
     <?php endif; ?>
 
+    <!-- Direcciones -->
+    <fieldset style="margin-top:15px;">
+      <legend>Direcciones</legend>
+      <div id="direcciones-container">
+        <?php if (!empty($direcciones)): ?>
+          <?php foreach ($direcciones as $dir): ?>
+            <div class="inline-group">
+              <select name="tipo_direccion[]">
+                <option value="C" <?= $dir['tipo_direccion']=='C' ? 'selected' : '' ?>>Casa</option>
+                <option value="T" <?= $dir['tipo_direccion']=='T' ? 'selected' : '' ?>>Trabajo</option>
+                <option value="O" <?= $dir['tipo_direccion']=='O' ? 'selected' : '' ?>>Otro</option>
+              </select>
+              <input type="text" name="direccion[]" placeholder="Dirección" value="<?= htmlspecialchars($dir['direccion']) ?>">
+              <button type="button" onclick="this.parentNode.remove();">Eliminar</button>
+            </div>
+          <?php endforeach; ?>
+        <?php else: ?>
+          <div class="inline-group">
+            <select name="tipo_direccion[]">
+              <option value="C">Casa</option>
+              <option value="T">Trabajo</option>
+              <option value="O">Otro</option>
+            </select>
+            <input type="text" name="direccion[]" placeholder="Dirección">
+            <button type="button" onclick="this.parentNode.remove();">Eliminar</button>
+          </div>
+        <?php endif; ?>
+      </div>
+      <button type="button" class="btn" onclick="addDireccion()">Agregar dirección</button>
+    </fieldset>
+
+    <!-- Teléfonos -->
+    <fieldset style="margin-top:15px;">
+      <legend>Teléfonos</legend>
+      <div id="telefonos-container">
+        <?php if (!empty($telefonos)): ?>
+          <?php foreach ($telefonos as $tel): ?>
+            <div class="inline-group">
+              <select name="tipo_telefono[]">
+                <option value="C" <?= $tel['tipo_telefono']=='C' ? 'selected' : '' ?>>Casa</option>
+                <option value="T" <?= $tel['tipo_telefono']=='T' ? 'selected' : '' ?>>Trabajo</option>
+                <option value="O" <?= $tel['tipo_telefono']=='O' ? 'selected' : '' ?>>Otro</option>
+              </select>
+              <input type="text" name="telefono[]" placeholder="Número" value="<?= htmlspecialchars($tel['numero']) ?>">
+              <button type="button" onclick="this.parentNode.remove();">Eliminar</button>
+            </div>
+          <?php endforeach; ?>
+        <?php else: ?>
+          <div class="inline-group">
+            <select name="tipo_telefono[]">
+              <option value="C">Casa</option>
+              <option value="T">Trabajo</option>
+              <option value="O">Otro</option>
+            </select>
+            <input type="text" name="telefono[]" placeholder="Número">
+            <button type="button" onclick="this.parentNode.remove();">Eliminar</button>
+          </div>
+        <?php endif; ?>
+      </div>
+      <button type="button" class="btn" onclick="addTelefono()">Agregar teléfono</button>
+    </fieldset>
+
+    <script>
+      function addDireccion() {
+        var container = document.getElementById('direcciones-container');
+        var div = document.createElement('div');
+        div.className = 'inline-group';
+        div.innerHTML = `
+          <select name="tipo_direccion[]">
+            <option value="C">Casa</option>
+            <option value="T">Trabajo</option>
+            <option value="O">Otro</option>
+          </select>
+          <input type="text" name="direccion[]" placeholder="Dirección">
+          <button type="button" onclick="this.parentNode.remove();">Eliminar</button>
+        `;
+        container.appendChild(div);
+      }
+      function addTelefono() {
+        var container = document.getElementById('telefonos-container');
+        var div = document.createElement('div');
+        div.className = 'inline-group';
+        div.innerHTML = `
+          <select name="tipo_telefono[]">
+            <option value="C">Casa</option>
+            <option value="T">Trabajo</option>
+            <option value="O">Otro</option>
+          </select>
+          <input type="text" name="telefono[]" placeholder="Número">
+          <button type="button" onclick="this.parentNode.remove();">Eliminar</button>
+        `;
+        container.appendChild(div);
+      }
+    </script>
+
     <label><input type="checkbox" name="is_staff" <?= $user['is_staff'] ? 'checked' : '' ?>> Es staff</label>
     <label><input type="checkbox" name="is_active" <?= $user['is_active'] ? 'checked' : '' ?>> Activo</label>
     <label><input type="checkbox" name="is_superuser" <?= $user['is_superuser'] ? 'checked' : '' ?>> Superusuario</label>
