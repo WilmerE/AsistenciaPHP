@@ -16,4 +16,27 @@ class Estudiante extends AuthUser {
             $data['descripcion']
         ]);
     }
+    
+    // Retorna el nombre de archivo de la foto pequeña para un user_id (o null si no existe)
+    public function getFotoSmallByUserId($userId) {
+        $stmt = $this->db->prepare("SELECT foto_perfil_small FROM estudiante WHERE user_ptr_id = ? LIMIT 1");
+        $stmt->execute([$userId]);
+        $row = $stmt->fetch();
+        if ($row && !empty($row['foto_perfil_small'])) {
+            return $row['foto_perfil_small'];
+        }
+        return null;
+    }
+    // Comprueba si existe registro de estudiante para el user id
+    public function existsForUser($userId) {
+        $stmt = $this->db->prepare("SELECT 1 FROM estudiante WHERE user_ptr_id=? LIMIT 1");
+        $stmt->execute([$userId]);
+        return (bool) $stmt->fetchColumn();
+    }
+    // Devuelve ruta pública al avatar para un usuario
+    public function getAvatarPath($userId) {
+        $fotoSmall = $this->getFotoSmallByUserId($userId);
+        if ($fotoSmall) return '/uploads/perfiles/' . $fotoSmall;
+        return '/uploads/perfiles/no_profile.jpg';
+    }
 }

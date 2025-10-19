@@ -9,4 +9,9 @@ class Docente extends AuthUser {
         $stmt = $this->db->prepare("INSERT INTO docente (user_ptr_id, dpi) VALUES (?, ?)");
         $stmt->execute([$data['user_ptr_id'], $data['dpi']]);
     }
+    public function existsForUser($userId) {
+        $stmt = $this->db->prepare("SELECT 1 FROM docente WHERE user_ptr_id=? LIMIT 1");
+        $stmt->execute([$userId]);
+        return (bool) $stmt->fetchColumn();
+    }
 }

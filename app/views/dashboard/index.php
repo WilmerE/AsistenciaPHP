@@ -28,6 +28,7 @@
   <div class="menu">
     <a class="btn" href="/lista/index">Lista</a>
     <a class="btn" href="/asistencia/index">Asistencias</a>
+    <a class="btn" href="/dashboard/users">Ver usuarios</a>
   </div>
 </body>
 </html>

@@ -12,5 +12,11 @@ class Administrador extends AuthUser {
         $stmt = $this->db->prepare("INSERT INTO administrador (user_ptr_id, dpi) VALUES (?, ?)");
         $stmt->execute([$data['user_ptr_id'], $data['dpi']]);
     }
+    // Comprueba si existe un registro de administrador para el user id
+    public function existsForUser($userId) {
+        $stmt = $this->db->prepare("SELECT 1 FROM administrador WHERE user_ptr_id=? LIMIT 1");
+        $stmt->execute([$userId]);
+        return (bool) $stmt->fetchColumn();
+    }
     // ...otros métodos específicos...
 }

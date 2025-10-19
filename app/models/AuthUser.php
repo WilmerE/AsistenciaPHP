@@ -102,6 +102,10 @@ class AuthUser extends Model {
         $stmt = $this->db->query("SELECT * FROM auth_permission ORDER BY name");
         return $stmt->fetchAll();
     }
+    // Devuelve la instancia de base de datos (PDO)
+    public function getDb() {
+        return $this->db;
+    }
     // Consulta por ID
     public function getById($id) {
         $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE id=?");

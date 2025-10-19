@@ -90,6 +90,19 @@ public function register($data) {
 - Los campos sensibles pueden mantenerse en el proyecto durante el desarrollo, pero se recomienda usar `.gitignore` en producción.
 - El sistema está listo para ampliarse con nuevos módulos y funcionalidades.
 
+## Diagramas UML
+
+A continuación están los diagramas UML principales del sistema. Los archivos SVG se encuentran en `docs/uml/`.
+
+### Diagrama de Clases - Modelos
+![Diagrama de Clases Modelos](docs/uml/modelos.svg)
+
+### Diagrama de Clases - Controlador
+![Diagrama de Clases Controlador](docs/uml/controlador.svg)
+
+### Diagrama de Flujo - Registro de Usuario
+![Diagrama de Flujo Registro](docs/uml/flujo_registro.svg)
+
 ## Cómo convertir este archivo a PDF
 1. Abre `README.md` en VS Code.
 2. Instala la extensión "Markdown PDF".
