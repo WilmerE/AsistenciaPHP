@@ -19,4 +19,10 @@ class Docente extends AuthUser {
         $stmt = $this->db->prepare("UPDATE docente SET dpi=? WHERE user_ptr_id=?");
         $stmt->execute([$dpi, $userId]);
     }
+    // Obtener DPI del docente por user id
+    public function getDpi($userId) {
+        $stmt = $this->db->prepare("SELECT dpi FROM docente WHERE user_ptr_id=? LIMIT 1");
+        $stmt->execute([$userId]);
+        return $stmt->fetchColumn();
+    }
 }

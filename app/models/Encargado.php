@@ -19,4 +19,9 @@ class Encargado extends AuthUser {
         $stmt = $this->db->prepare("UPDATE encargado SET dpi=? WHERE user_ptr_id=?");
         $stmt->execute([$dpi, $userId]);
     }
+    public function getDpi($userId) {
+        $stmt = $this->db->prepare("SELECT dpi FROM encargado WHERE user_ptr_id=? LIMIT 1");
+        $stmt->execute([$userId]);
+        return $stmt->fetchColumn();
+    }
 }

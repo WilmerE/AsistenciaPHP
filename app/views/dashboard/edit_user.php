@@ -12,6 +12,26 @@
 <body>
   <a class="btn" href="/dashboard/users">&larr; Volver</a>
   <h1>Editar colaborador: <?= htmlspecialchars($user['first_name'] . ' ' . $user['last_name']) ?></h1>
+  <?php
+    // Determinar DPI actual (prioridad: admin, docente, encargado)
+    $currentDpi = '';
+    $dpiSource = null;
+    if ($roles['is_admin']) {
+        $currentDpi = $adminModel->getDpi($user['id']);
+        $dpiSource = 'Administrador';
+    }
+    if (empty($currentDpi) && $roles['is_docente']) {
+        $currentDpi = $docModel->getDpi($user['id']);
+        $dpiSource = 'Docente';
+    }
+    if (empty($currentDpi) && $roles['is_encargado']) {
+        $currentDpi = $encModel->getDpi($user['id']);
+        $dpiSource = 'Encargado';
+    }
+    // Obtener datos de estudiante si aplica
+    $estData = $roles['is_estudiante'] ? $estModel->getByUserId($user['id']) : null;
+    $avatarPreview = $roles['is_estudiante'] ? $estModel->getAvatarPath($user['id']) : null;
+  ?>
 
   <form method="post" enctype="multipart/form-data">
     <label>Nombre: <input type="text" name="first_name" value="<?= htmlspecialchars($user['first_name']) ?>"></label>
@@ -27,18 +47,17 @@
     </label>
 
     <?php if ($roles['is_admin'] || $roles['is_docente'] || $roles['is_encargado']): ?>
-      <label>DPI: <input type="text" name="dpi" value="<?php
-        // intentar obtener DPI de la tabla correspondiente
-        if ($roles['is_admin']) echo htmlspecialchars($adminModel->getDpi($user['id']));
-        elseif ($roles['is_docente']) echo htmlspecialchars($docModel->getDpi($user['id']));
-        elseif ($roles['is_encargado']) echo htmlspecialchars($encModel->getDpi($user['id']));
-      ?>"></label>
+      <label>DPI (<?= $dpiSource ?? 'N/A' ?>): <input type="text" name="dpi" value="<?= htmlspecialchars($currentDpi) ?>"></label>
+      <small style="color:#666; display:block; margin-top:4px;">El DPI se obtiene de la tabla correspondiente al rol del colaborador (Administrador / Docente / Encargado). Puedes editarlo aquí.</small>
     <?php endif; ?>
 
     <?php if ($roles['is_estudiante']): ?>
+      <?php if ($avatarPreview): ?>
+        <div style="margin-bottom:8px;"><img src="<?= htmlspecialchars($avatarPreview) ?>" alt="avatar" style="width:80px;height:80px;border-radius:6px;object-fit:cover;border:1px solid #ccc;"></div>
+      <?php endif; ?>
       <label>Foto de perfil: <input type="file" name="foto_perfil" accept="image/*"></label>
       <label>Descripción:<br>
-        <textarea name="descripcion" rows="4" cols="60"><?= htmlspecialchars($estModel->getByUserId($user['id'])['descripcion'] ?? '') ?></textarea>
+        <textarea name="descripcion" rows="4" cols="60"><?= htmlspecialchars($estData['descripcion'] ?? '') ?></textarea>
       </label>
     <?php endif; ?>
 
