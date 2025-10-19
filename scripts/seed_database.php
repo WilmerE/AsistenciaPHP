@@ -74,6 +74,10 @@ $insertEncStmt = $db->prepare("INSERT INTO encargado (user_ptr_id, dpi) VALUES (
 $insertEstStmt = $db->prepare("INSERT INTO estudiante (user_ptr_id, foto_perfil, foto_perfil_small, foto_perfil_medium, foto_perfil_large, descripcion) VALUES (?, ?, ?, ?, ?, ?)");
 $insertEstEncStmt = $db->prepare("INSERT INTO estudiante_encargado (estudiante_id, encargado_id) VALUES (?, ?)");
 
+// statements for direccion/telefono
+$insertDireccionStmt = $db->prepare("INSERT INTO direccion (tipo_direccion, direccion, user_id) VALUES (?, ?, ?)");
+$insertTelefonoStmt = $db->prepare("INSERT INTO telefono (tipo_telefono, numero, user_id) VALUES (?, ?, ?)");
+
 $counter = 1;
 $createdUsers = [];
 
@@ -90,6 +94,19 @@ for ($i=0;$i<$toCreateAdmin;$i++) {
         $insertUserStmt->execute([$username, $pwd, $email, $n[0], $n[1], $fecha, 'M', 1, 1, 0]);
         $uid = $db->lastInsertId();
         $insertAdminStmt->execute([$uid, randomDPI()]);
+        // agregar direcciones y teléfonos para admin
+        $numDirs = rand(0,2);
+        for ($d=0;$d<$numDirs;$d++) {
+            $tip = ['C','T','O'][array_rand(['C','T','O'])];
+            $direccion = ($d==0? 'Residencia ' : 'Trabajo ') . ($n[1] . ' #' . rand(1,500));
+            $insertDireccionStmt->execute([$tip, $direccion, $uid]);
+        }
+        $numTels = rand(1,3);
+        for ($t=0;$t<$numTels;$t++) {
+            $tt = ['C','T','O'][array_rand(['C','T','O'])];
+            $numero = '5' . strval(rand(10000000,99999999));
+            $insertTelefonoStmt->execute([$tt, $numero, $uid]);
+        }
         $createdUsers[] = ['id'=>$uid,'role'=>'admin'];
     }
 }
@@ -109,6 +126,19 @@ for ($i=0;$i<$toCreateDoc;$i++) {
         $insertUserStmt->execute([$username, $pwd, $email, $n[0], $n[1], $fecha, 'M', 1, 1, 0]);
         $uid = $db->lastInsertId();
         $insertDocStmt->execute([$uid, randomDPI()]);
+        // agregar direcciones y teléfonos para docente
+        $numDirs = rand(0,2);
+        for ($d=0;$d<$numDirs;$d++) {
+            $tip = ['C','T','O'][array_rand(['C','T','O'])];
+            $direccion = ($d==0? 'Casa ' : 'Oficina ') . ($n[1] . ' #' . rand(1,500));
+            $insertDireccionStmt->execute([$tip, $direccion, $uid]);
+        }
+        $numTels = rand(1,2);
+        for ($t=0;$t<$numTels;$t++) {
+            $tt = ['C','T','O'][array_rand(['C','T','O'])];
+            $numero = '5' . strval(rand(10000000,99999999));
+            $insertTelefonoStmt->execute([$tt, $numero, $uid]);
+        }
         $createdUsers[] = ['id'=>$uid,'role'=>'docente'];
     }
 }
