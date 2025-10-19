@@ -22,4 +22,24 @@ class EstudianteEncargado extends Model {
         $stmt->execute([$encargadoId]);
         return $stmt->fetchAll();
     }
+
+    // Reemplaza la lista de estudiantes asignados a un encargado (transaccional)
+    public function replaceEstudiantesForEncargado($encargadoId, $estudiantesIds) {
+        // Usar transacción para consistencia
+        $this->db->beginTransaction();
+        try {
+            $this->db->prepare("DELETE FROM estudiante_encargado WHERE encargado_id = ?")->execute([$encargadoId]);
+            if (!empty($estudiantesIds) && is_array($estudiantesIds)) {
+                $stmt = $this->db->prepare("INSERT INTO estudiante_encargado (estudiante_id, encargado_id) VALUES (?, ?)");
+                foreach ($estudiantesIds as $estId) {
+                    // Asegurar que el id sea entero
+                    $stmt->execute([(int)$estId, $encargadoId]);
+                }
+            }
+            $this->db->commit();
+        } catch (Exception $ex) {
+            $this->db->rollBack();
+            throw $ex;
+        }
+    }
 }

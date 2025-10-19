@@ -87,6 +87,19 @@ class DashboardController extends Controller {
         $direcciones = $userModel->getDirecciones($id);
         $telefonos = $userModel->getTelefonos($id);
 
+        // Para encargados: cargar listado de todos los estudiantes y los asignados actualmente
+        $estudianteEncModel = $this->loadModel('EstudianteEncargado');
+        $allStudents = $estModel->getAll(); // devuelve todos los auth_user, filtraremos por estudiantes
+        // Filtrar solo usuarios que son estudiantes
+        $students = [];
+        foreach ($allStudents as $s) {
+            if ($estModel->existsForUser($s['id'])) {
+                $students[] = $s;
+            }
+        }
+        $assignedStudentRows = $estudianteEncModel->getEstudiantes($id); // devuelve rows con estudiante_id
+        $assignedStudentIds = array_map(function($r){ return $r['estudiante_id']; }, $assignedStudentRows);
+
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Actualizar campos básicos
             $userModel->updateUser($id, [
@@ -105,6 +118,15 @@ class DashboardController extends Controller {
                 if ($roles['is_admin']) $adminModel->updateForUser($id, $_POST['dpi']);
                 if ($roles['is_docente']) $docModel->updateForUser($id, $_POST['dpi']);
                 if ($roles['is_encargado']) $encModel->updateForUser($id, $_POST['dpi']);
+            }
+
+            // Si es encargado, procesar asignación de estudiantes (campo students[] en POST)
+            if ($roles['is_encargado']) {
+                $selected = $_POST['students'] ?? [];
+                // asegurarse que es array de ids
+                if (!is_array($selected)) $selected = [$selected];
+                // Reemplazar asignaciones
+                $estudianteEncModel->replaceEstudiantesForEncargado($id, $selected);
             }
 
             // Actualizar estudiante

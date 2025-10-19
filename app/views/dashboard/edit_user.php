@@ -61,6 +61,21 @@
       </label>
     <?php endif; ?>
 
+    <?php if ($roles['is_encargado']): ?>
+      <fieldset style="margin-top:15px;">
+        <legend>Estudiantes asignados</legend>
+        <p style="color:#666;">Seleccione uno o más estudiantes que este encargado representa (padre/tutor).</p>
+        <label>
+          <select name="students[]" multiple size="8" style="min-width:320px;">
+            <?php foreach ($students as $s): ?>
+              <?php $sel = in_array($s['id'], $assignedStudentIds) ? 'selected' : ''; ?>
+              <option value="<?= $s['id'] ?>" <?= $sel ?>><?= htmlspecialchars($s['first_name'] . ' ' . $s['last_name'] . ' (' . $s['username'] . ')') ?></option>
+            <?php endforeach; ?>
+          </select>
+        </label>
+      </fieldset>
+    <?php endif; ?>
+
     <!-- Direcciones -->
     <fieldset style="margin-top:15px;">
       <legend>Direcciones</legend>
