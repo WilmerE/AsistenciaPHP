@@ -132,6 +132,15 @@ class AuthController extends Controller {
         $direcciones = [];
         $telefonos = [];
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            // DEBUG: log POST and FILES for UI test troubleshooting
+            $logDir = __DIR__ . '/../../app/logs';
+            if (!is_dir($logDir)) @mkdir($logDir, 0755, true);
+            $logFile = $logDir . '/register_debug.log';
+            $filesSummary = [];
+            foreach ($_FILES as $k => $f) {
+                $filesSummary[$k] = ['name'=>($f['name'] ?? null),'error'=>($f['error'] ?? null),'size'=>($f['size'] ?? null),'tmp_name'=>($f['tmp_name'] ?? null)];
+            }
+            @file_put_contents($logFile, "--- register POST at " . date('c') . " ---\n" . var_export(['_POST'=>$_POST, '_FILES'=>$filesSummary], true) . "\n", FILE_APPEND);
             // Validación básica
             if ($_POST['password'] !== $_POST['password_confirm']) {
                 $error = "Las contraseñas no coinciden";
@@ -141,7 +150,13 @@ class AuthController extends Controller {
             $tipo = $_POST['tipo_usuario'];
             // Crear usuario base y asociar direcciones/teléfonos
             $userModel = $this->loadModel('AuthUser');
-            $userId = $userModel->register($_POST);
+            try {
+                $userId = $userModel->register($_POST);
+            } catch (Exception $e) {
+                @file_put_contents('/tmp/register_debug.log', "Exception during register: " . $e->getMessage() . "\n", FILE_APPEND);
+                // Re-throw for visibility in logs
+                throw $e;
+            }
             // Según tipo, crear registro extra y relacionar con la tabla correspondiente
             if ($tipo === 'administrador') {
                 $admModel = $this->loadModel('Administrador');
@@ -153,11 +168,11 @@ class AuthController extends Controller {
                 $encModel = $this->loadModel('Encargado');
                 $encModel->register(['user_ptr_id' => $userId, 'dpi' => $_POST['dpi']]);
             } elseif ($tipo === 'estudiante') {
-                // Manejo de foto de perfil
-                $foto = 'no_profile.jpg';
-                $foto_small = 'no_profile.jpg';
-                $foto_medium = 'no_profile.jpg';
-                $foto_large = 'no_profile.jpg';
+                // Manejo de foto de perfil: generar versiones y guardarlas en auth_user
+                $foto = null;
+                $foto_small = null;
+                $foto_medium = null;
+                $foto_large = null;
                 if (isset($_FILES['foto_perfil']) && $_FILES['foto_perfil']['error'] === UPLOAD_ERR_OK) {
                     $ext = strtolower(pathinfo($_FILES['foto_perfil']['name'], PATHINFO_EXTENSION));
                     $nombreArchivo = uniqid('perfil_') . '.' . $ext;
@@ -203,15 +218,22 @@ class AuthController extends Controller {
                     }
                 }
                 $descripcion = $_POST['descripcion'] ?? '';
+                // Registrar estudiante (solo descripción y user_ptr)
                 $estModel = $this->loadModel('Estudiante');
                 $estModel->register([
                     'user_ptr_id' => $userId,
-                    'foto_perfil' => $foto,
-                    'foto_perfil_small' => $foto_small,
-                    'foto_perfil_medium' => $foto_medium,
-                    'foto_perfil_large' => $foto_large,
                     'descripcion' => $descripcion
                 ]);
+
+                // Actualizar avatar en auth_user (si se subió una foto)
+                if ($foto !== null) {
+                    $userModel->updateAvatarForUser($userId, [
+                        'avatar' => $foto,
+                        'avatar_small' => $foto_small,
+                        'avatar_medium' => $foto_medium,
+                        'avatar_large' => $foto_large,
+                    ]);
+                }
             }
             header("Location: /auth/login");
             exit;

@@ -71,7 +71,8 @@ $insertUserStmt = $db->prepare("INSERT INTO auth_user (username, password, email
 $insertAdminStmt = $db->prepare("INSERT INTO administrador (user_ptr_id, dpi) VALUES (?, ?)");
 $insertDocStmt = $db->prepare("INSERT INTO docente (user_ptr_id, dpi) VALUES (?, ?)");
 $insertEncStmt = $db->prepare("INSERT INTO encargado (user_ptr_id, dpi) VALUES (?, ?)");
-$insertEstStmt = $db->prepare("INSERT INTO estudiante (user_ptr_id, foto_perfil, foto_perfil_small, foto_perfil_medium, foto_perfil_large, descripcion) VALUES (?, ?, ?, ?, ?, ?)");
+// estudiante no almacena fotos ahora; avatar centralizado en auth_user
+$insertEstStmt = $db->prepare("INSERT INTO estudiante (user_ptr_id, descripcion) VALUES (?, ?)");
 $insertEstEncStmt = $db->prepare("INSERT INTO estudiante_encargado (estudiante_id, encargado_id) VALUES (?, ?)");
 
 // statements for direccion/telefono
@@ -176,9 +177,9 @@ for ($i=0;$i<$toCreateEst;$i++) {
     $descripcion = "Nivel: $level. Alumno registrado para pruebas.";
     if ($dry) { if ($i<5) echo "[DRY] Estudiante: $username ($email) - $level\n"; }
     else {
-        $insertUserStmt->execute([$username, $pwd, $email, $n[0], $n[1], $fecha, 'M', 0, 1, 0]);
-        $uid = $db->lastInsertId();
-        $insertEstStmt->execute([$uid, null, null, null, null, $descripcion]);
+    $insertUserStmt->execute([$username, $pwd, $email, $n[0], $n[1], $fecha, 'M', 0, 1, 0]);
+    $uid = $db->lastInsertId();
+    $insertEstStmt->execute([$uid, $descripcion]);
         $createdUsers[] = ['id'=>$uid,'role'=>'estudiante'];
     }
 }

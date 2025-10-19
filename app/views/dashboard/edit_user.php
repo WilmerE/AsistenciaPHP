@@ -29,8 +29,9 @@
         $dpiSource = 'Encargado';
     }
     // Obtener datos de estudiante si aplica
-    $estData = $roles['is_estudiante'] ? $estModel->getByUserId($user['id']) : null;
-    $avatarPreview = $roles['is_estudiante'] ? $estModel->getAvatarPath($user['id']) : null;
+  $estData = $roles['is_estudiante'] ? $estModel->getByUserId($user['id']) : null;
+  // avatar now centralized in auth_user
+  $avatarPreview = $userModel->getAvatarPath($user['id']);
   ?>
 
   <form method="post" enctype="multipart/form-data">
@@ -134,17 +135,22 @@
             assigned.addEventListener('dblclick', function(){ moveSelected(assigned, avail); });
 
             // Build an in-memory list of available students (id + label)
-            var allAvailable = Array.from(avail.options).map(function(o){ return { id: o.value, label: o.textContent || o.innerText }; });
+            // normalize function: remove diacritics and to lower
+            function normalizeText(s){
+              return String(s || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+            }
+
+            var allAvailable = Array.from(avail.options).map(function(o){ return { id: o.value, label: o.textContent || o.innerText, norm: normalizeText(o.textContent || o.innerText) }; });
 
             function renderAvailable(filter) {
-              filter = (filter || '').toLowerCase().trim();
+              filter = normalizeText(filter || '');
               // compute assigned ids to exclude
               var assignedIds = new Set(Array.from(assigned.options).map(function(o){ return String(o.value); }));
               // clear
               avail.innerHTML = '';
               allAvailable.forEach(function(item){
                 if (assignedIds.has(String(item.id))) return; // skip assigned
-                if (filter && item.label.toLowerCase().indexOf(filter) === -1) return; // filter-out
+                if (filter && item.norm.indexOf(filter) === -1) return; // filter-out using normalized text
                 var opt = document.createElement('option');
                 opt.value = item.id;
                 opt.textContent = item.label;

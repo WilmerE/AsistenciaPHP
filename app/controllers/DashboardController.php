@@ -37,7 +37,8 @@ class DashboardController extends Controller {
             $isEncargado = $encModel->existsForUser($u['id']);
             $isEstudiante = $estModel->existsForUser($u['id']);
 
-            $u['avatar'] = $estModel->getAvatarPath($u['id']);
+            // Use centralized avatar from auth_user
+            $u['avatar'] = $userModel->getAvatarPath($u['id']);
 
             if ($isAdmin) {
                 $grouped['Administradores']['users'][] = $u;
@@ -68,10 +69,9 @@ class DashboardController extends Controller {
         $total = $userModel->countUsersByRole($role, $q);
         $rows = $userModel->getUsersByRole($role, $q, $offset, $per);
 
-        // Enriquecer con avatar pequeño usando Estudiante helper si aplica
-        $estModel = $this->loadModel('Estudiante');
+        // Enriquecer con avatar pequeño usando AuthUser helper
         foreach ($rows as &$r) {
-            $r['avatar'] = $estModel->getAvatarPath($r['id']);
+            $r['avatar'] = $userModel->getAvatarPath($r['id']);
         }
 
         echo json_encode(['total' => $total, 'page' => $page, 'per_page' => $per, 'items' => $rows]);
@@ -157,28 +157,35 @@ class DashboardController extends Controller {
                 $descripcion = $_POST['descripcion'] ?? '';
                 // manejar foto si se sube
                 if (isset($_FILES['foto_perfil']) && $_FILES['foto_perfil']['error'] === UPLOAD_ERR_OK) {
-                    // delegar a auth controller lógica de subida? por simplicidad reusar código aquí
                     $ext = strtolower(pathinfo($_FILES['foto_perfil']['name'], PATHINFO_EXTENSION));
                     $nombreArchivo = uniqid('perfil_') . '.' . $ext;
                     $rutaDestino = __DIR__ . '/../../uploads/perfiles/' . $nombreArchivo;
                     if (move_uploaded_file($_FILES['foto_perfil']['tmp_name'], $rutaDestino)) {
-                        // generar versión small
-                        $foto_small = 'perfil_small_' . uniqid() . '.' . $ext;
-                        $img = null;
-                        if (in_array($ext, ['jpg','jpeg'])) $img = imagecreatefromjpeg($rutaDestino);
-                        if ($ext === 'png') $img = imagecreatefrompng($rutaDestino);
-                        if ($ext === 'gif') $img = imagecreatefromgif($rutaDestino);
-                        if ($img) {
-                            $thumb = imagecreatetruecolor(64,64);
-                            $width = imagesx($img); $height = imagesy($img);
-                            imagecopyresampled($thumb, $img, 0,0,0,0,64,64,$width,$height);
-                            if (in_array($ext, ['jpg','jpeg'])) imagejpeg($thumb, __DIR__ . '/../../uploads/perfiles/' . $foto_small);
-                            if ($ext === 'png') imagepng($thumb, __DIR__ . '/../../uploads/perfiles/' . $foto_small);
-                            if ($ext === 'gif') imagegif($thumb, __DIR__ . '/../../uploads/perfiles/' . $foto_small);
-                            imagedestroy($thumb);
-                            imagedestroy($img);
+                        // generar versiones small/medium/large
+                        $sizes = [ 'small' => 64, 'medium' => 128, 'large' => 256 ];
+                        $thumbNames = [];
+                        foreach ($sizes as $key => $size) {
+                            $img = null;
+                            if (in_array($ext, ['jpg','jpeg'])) $img = imagecreatefromjpeg($rutaDestino);
+                            if ($ext === 'png') $img = imagecreatefrompng($rutaDestino);
+                            if ($ext === 'gif') $img = imagecreatefromgif($rutaDestino);
+                            if ($img) {
+                                $thumb = imagecreatetruecolor($size,$size);
+                                $width = imagesx($img); $height = imagesy($img);
+                                imagecopyresampled($thumb, $img, 0,0,0,0,$size,$size,$width,$height);
+                                $tn = uniqid('perfil_'.$key.'_') . '.' . $ext;
+                                $rutaThumb = __DIR__ . '/../../uploads/perfiles/' . $tn;
+                                if (in_array($ext, ['jpg','jpeg'])) imagejpeg($thumb, $rutaThumb);
+                                if ($ext === 'png') imagepng($thumb, $rutaThumb);
+                                if ($ext === 'gif') imagegif($thumb, $rutaThumb);
+                                imagedestroy($thumb);
+                                imagedestroy($img);
+                                $thumbNames[$key] = $tn;
+                            }
                         }
-                        $estModel->updateForUser($id, ['foto_perfil' => $nombreArchivo, 'foto_perfil_small' => $foto_small, 'descripcion' => $descripcion]);
+                        // Update estudiante description and auth_user avatar
+                        $estModel->updateForUser($id, ['descripcion' => $descripcion]);
+                        $userModel->updateAvatarForUser($id, array_merge(['avatar' => $nombreArchivo], $thumbNames));
                     }
                 } else {
                     $estModel->updateForUser($id, ['descripcion' => $descripcion]);

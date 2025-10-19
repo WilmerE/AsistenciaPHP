@@ -257,7 +257,7 @@ CREATE TABLE `encargado` (
 
 CREATE TABLE `estudiante` (
   `user_ptr_id` int NOT NULL,
-  `foto_perfil` varchar(100) DEFAULT NULL,
+  -- `foto_perfil` varchar(100) DEFAULT NULL, -- migrated: avatar moved to auth_user
   `descripcion` text
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

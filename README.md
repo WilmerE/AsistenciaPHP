@@ -44,7 +44,7 @@ colegio_db.sql
 ## Flujo de Registro de Usuario
 - El usuario accede al formulario de registro (`register_user.php`).
 - Selecciona el tipo de usuario (administrador, docente, encargado, estudiante).
-- Para estudiantes, puede subir foto de perfil y descripción.
+- Para estudiantes, puede subir foto de perfil y descripción. Las imágenes (avatar y sus versiones) se almacenan ahora en la tabla `auth_user` en los campos `avatar`, `avatar_small`, `avatar_medium`, `avatar_large`.
 - El controlador (`AuthController.php`) procesa el registro:
   - Valida contraseñas y datos.
   - Inserta el usuario en `auth_user`.
@@ -55,33 +55,20 @@ colegio_db.sql
 ## Ejemplo de Registro de Estudiante
 ```php
 // En AuthController.php
-if ($tipo === 'estudiante') {
-    // Manejo de foto de perfil y versiones
-    // ...código para guardar foto y versiones...
-    $estModel = $this->loadModel('Estudiante');
-    $estModel->register([
-        'user_ptr_id' => $userId,
-        'foto_perfil' => $foto,
-        'foto_perfil_small' => $foto_small,
-        'foto_perfil_medium' => $foto_medium,
-        'foto_perfil_large' => $foto_large,
-        'descripcion' => $descripcion
-    ]);
-}
+// Ahora el flujo crea la fila en 'estudiante' con la descripción, y si se sube foto
+// las versiones se generan y se escriben en la fila de 'auth_user' mediante
+// AuthUser::updateAvatarForUser($userId, [...]).
 ```
 
 ## Ejemplo de Modelo Estudiante
 ```php
 public function register($data) {
-    $stmt = $this->db->prepare("INSERT INTO estudiante (user_ptr_id, foto_perfil, foto_perfil_small, foto_perfil_medium, foto_perfil_large, descripcion) VALUES (?, ?, ?, ?, ?, ?)");
-    $stmt->execute([
-        $data['user_ptr_id'],
-        $data['foto_perfil'],
-        $data['foto_perfil_small'],
-        $data['foto_perfil_medium'],
-        $data['foto_perfil_large'],
-        $data['descripcion']
-    ]);
+  // Ahora estudiante solo guarda descripcion (avatar en auth_user)
+  $stmt = $this->db->prepare("INSERT INTO estudiante (user_ptr_id, descripcion) VALUES (?, ?)");
+  $stmt->execute([
+    $data['user_ptr_id'],
+    $data['descripcion'] ?? null
+  ]);
 }
 ```
 
