@@ -216,4 +216,70 @@ class AuthUser extends Model {
         // Ya se actualizan en updateUser, este método es placeholder si se requiere lógica extra
     }
     // ...otros métodos comunes...
+
+    // Obtiene usuarios por rol con búsqueda y paginado
+    // $roleKey expected: 'Administradores','Docentes','Encargados','Estudiantes','Sin grupo'
+    public function getUsersByRole($roleKey, $q = '', $offset = 0, $limit = 50) {
+        $params = [];
+        $like = '';
+        if ($q !== '') {
+            $like = " AND (LOWER(CONCAT(au.first_name, ' ', au.last_name, ' ', au.username, ' ', au.email)) LIKE ? )";
+            $params[] = '%' . strtolower($q) . '%';
+        }
+        switch ($roleKey) {
+            case 'Administradores':
+                $sql = "SELECT au.* FROM auth_user au JOIN administrador a ON a.user_ptr_id = au.id WHERE 1=1 " . $like . " ORDER BY au.first_name, au.last_name LIMIT ?, ?";
+                break;
+            case 'Docentes':
+                $sql = "SELECT au.* FROM auth_user au JOIN docente d ON d.user_ptr_id = au.id WHERE 1=1 " . $like . " ORDER BY au.first_name, au.last_name LIMIT ?, ?";
+                break;
+            case 'Encargados':
+                $sql = "SELECT au.* FROM auth_user au JOIN encargado e ON e.user_ptr_id = au.id WHERE 1=1 " . $like . " ORDER BY au.first_name, au.last_name LIMIT ?, ?";
+                break;
+            case 'Estudiantes':
+                $sql = "SELECT au.* FROM auth_user au JOIN estudiante s ON s.user_ptr_id = au.id WHERE 1=1 " . $like . " ORDER BY au.first_name, au.last_name LIMIT ?, ?";
+                break;
+            case 'Sin grupo':
+            default:
+                // Usuarios que no pertenecen a ninguna tabla de rol
+                $sql = "SELECT au.* FROM auth_user au LEFT JOIN administrador a ON a.user_ptr_id = au.id LEFT JOIN docente d ON d.user_ptr_id = au.id LEFT JOIN encargado e ON e.user_ptr_id = au.id LEFT JOIN estudiante s ON s.user_ptr_id = au.id WHERE a.user_ptr_id IS NULL AND d.user_ptr_id IS NULL AND e.user_ptr_id IS NULL AND s.user_ptr_id IS NULL " . $like . " ORDER BY au.first_name, au.last_name LIMIT ?, ?";
+                break;
+        }
+        // append offset/limit
+        $params[] = (int)$offset;
+        $params[] = (int)$limit;
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
+
+    public function countUsersByRole($roleKey, $q = '') {
+        $params = [];
+        $like = '';
+        if ($q !== '') {
+            $like = " AND (LOWER(CONCAT(au.first_name, ' ', au.last_name, ' ', au.username, ' ', au.email)) LIKE ? )";
+            $params[] = '%' . strtolower($q) . '%';
+        }
+        switch ($roleKey) {
+            case 'Administradores':
+                $sql = "SELECT COUNT(*) FROM auth_user au JOIN administrador a ON a.user_ptr_id = au.id WHERE 1=1 " . $like;
+                break;
+            case 'Docentes':
+                $sql = "SELECT COUNT(*) FROM auth_user au JOIN docente d ON d.user_ptr_id = au.id WHERE 1=1 " . $like;
+                break;
+            case 'Encargados':
+                $sql = "SELECT COUNT(*) FROM auth_user au JOIN encargado e ON e.user_ptr_id = au.id WHERE 1=1 " . $like;
+                break;
+            case 'Estudiantes':
+                $sql = "SELECT COUNT(*) FROM auth_user au JOIN estudiante s ON s.user_ptr_id = au.id WHERE 1=1 " . $like;
+                break;
+            case 'Sin grupo':
+            default:
+                $sql = "SELECT COUNT(*) FROM auth_user au LEFT JOIN administrador a ON a.user_ptr_id = au.id LEFT JOIN docente d ON d.user_ptr_id = au.id LEFT JOIN encargado e ON e.user_ptr_id = au.id LEFT JOIN estudiante s ON s.user_ptr_id = au.id WHERE a.user_ptr_id IS NULL AND d.user_ptr_id IS NULL AND e.user_ptr_id IS NULL AND s.user_ptr_id IS NULL " . $like;
+                break;
+        }
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return (int)$stmt->fetchColumn();
+    }
 }

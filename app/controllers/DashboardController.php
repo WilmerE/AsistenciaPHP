@@ -55,6 +55,29 @@ class DashboardController extends Controller {
         require __DIR__ . '/../views/dashboard/users_list.php';
     }
 
+    // Endpoint AJAX para obtener usuarios paginados por rol
+    public function usersAjax() {
+        header('Content-Type: application/json');
+        $role = $_GET['role'] ?? 'Administradores';
+        $q = $_GET['q'] ?? '';
+        $page = max(1, (int)($_GET['page'] ?? 1));
+        $per = max(10, min(200, (int)($_GET['per_page'] ?? 50)));
+        $offset = ($page - 1) * $per;
+
+        $userModel = $this->loadModel('AuthUser');
+        $total = $userModel->countUsersByRole($role, $q);
+        $rows = $userModel->getUsersByRole($role, $q, $offset, $per);
+
+        // Enriquecer con avatar pequeño usando Estudiante helper si aplica
+        $estModel = $this->loadModel('Estudiante');
+        foreach ($rows as &$r) {
+            $r['avatar'] = $estModel->getAvatarPath($r['id']);
+        }
+
+        echo json_encode(['total' => $total, 'page' => $page, 'per_page' => $per, 'items' => $rows]);
+        exit;
+    }
+
     // Editar colaborador (mostrar formulario y procesar actualización)
     public function editUser() {
         $userModel = $this->loadModel('AuthUser');
