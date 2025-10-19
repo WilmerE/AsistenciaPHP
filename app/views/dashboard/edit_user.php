@@ -64,15 +64,93 @@
     <?php if ($roles['is_encargado']): ?>
       <fieldset style="margin-top:15px;">
         <legend>Estudiantes asignados</legend>
-        <p style="color:#666;">Seleccione uno o más estudiantes que este encargado representa (padre/tutor).</p>
-        <label>
-          <select name="students[]" multiple size="8" style="min-width:320px;">
-            <?php foreach ($students as $s): ?>
-              <?php $sel = in_array($s['id'], $assignedStudentIds) ? 'selected' : ''; ?>
-              <option value="<?= $s['id'] ?>" <?= $sel ?>><?= htmlspecialchars($s['first_name'] . ' ' . $s['last_name'] . ' (' . $s['username'] . ')') ?></option>
-            <?php endforeach; ?>
-          </select>
-        </label>
+        <p style="color:#666;">Use la búsqueda para filtrar la lista, luego mueva estudiantes entre las columnas. Doble clic mueve rápidamente.</p>
+        <label for="student-search">Buscar estudiante:</label>
+        <input id="student-search" type="search" placeholder="Nombre, apellido o usuario" style="width:100%;max-width:720px;margin-bottom:8px;">
+        <div style="display:flex;gap:12px;align-items:center;">
+          <div style="flex:1;">
+            <div style="font-weight:600;margin-bottom:6px;">Disponibles</div>
+            <select id="availableStudents" multiple size="12" style="width:100%;min-width:320px;">
+              <?php foreach ($students as $s): ?>
+                <?php if (!in_array($s['id'], $assignedStudentIds)): ?>
+                  <option value="<?= $s['id'] ?>"><?= htmlspecialchars($s['first_name'] . ' ' . $s['last_name'] . ' (' . $s['username'] . ')') ?></option>
+                <?php endif; ?>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;justify-content:center;">
+            <button type="button" id="addBtn" class="btn">Agregar →</button>
+            <button type="button" id="addAllBtn" class="btn">Agregar todo →</button>
+            <button type="button" id="removeBtn" class="btn">← Quitar</button>
+            <button type="button" id="removeAllBtn" class="btn">← Quitar todo</button>
+          </div>
+          <div style="flex:1;">
+            <div style="font-weight:600;margin-bottom:6px;">Asignados</div>
+            <select id="assignedStudents" name="students[]" multiple size="12" style="width:100%;min-width:320px;">
+              <?php foreach ($students as $s): ?>
+                <?php if (in_array($s['id'], $assignedStudentIds)): ?>
+                  <option value="<?= $s['id'] ?>"><?= htmlspecialchars($s['first_name'] . ' ' . $s['last_name'] . ' (' . $s['username'] . ')') ?></option>
+                <?php endif; ?>
+              <?php endforeach; ?>
+            </select>
+          </div>
+        </div>
+        <p style="color:#666;margin-top:6px;">Los cambios se guardan al presionar <strong>Guardar cambios</strong>.</p>
+
+        <script>
+          (function(){
+            var search = document.getElementById('student-search');
+            var avail = document.getElementById('availableStudents');
+            var assigned = document.getElementById('assignedStudents');
+            var addBtn = document.getElementById('addBtn');
+            var removeBtn = document.getElementById('removeBtn');
+            var addAllBtn = document.getElementById('addAllBtn');
+            var removeAllBtn = document.getElementById('removeAllBtn');
+
+            function moveSelected(from, to) {
+              var opts = Array.from(from.options).filter(function(o){ return o.selected; });
+              opts.forEach(function(o){
+                from.remove(o.index);
+                to.appendChild(o);
+                o.selected = false;
+              });
+            }
+            function moveAll(from, to) {
+              var opts = Array.from(from.options);
+              opts.forEach(function(o){
+                from.remove(o.index);
+                to.appendChild(o);
+                o.selected = false;
+              });
+            }
+
+            addBtn.addEventListener('click', function(){ moveSelected(avail, assigned); });
+            removeBtn.addEventListener('click', function(){ moveSelected(assigned, avail); });
+            addAllBtn.addEventListener('click', function(){ moveAll(avail, assigned); });
+            removeAllBtn.addEventListener('click', function(){ moveAll(assigned, avail); });
+
+            // Doble clic to move
+            avail.addEventListener('dblclick', function(){ moveSelected(avail, assigned); });
+            assigned.addEventListener('dblclick', function(){ moveSelected(assigned, avail); });
+
+            // Filter available list by search
+            search.addEventListener('input', function(){
+              var q = (this.value || '').toLowerCase().trim();
+              Array.from(avail.options).forEach(function(o){
+                var txt = (o.textContent || o.innerText || '').toLowerCase();
+                o.style.display = (q === '' || txt.indexOf(q) !== -1) ? '' : 'none';
+              });
+            });
+
+            // On form submit, ensure all assigned options are selected so they are submitted
+            var form = document.querySelector('form');
+            if (form) {
+              form.addEventListener('submit', function(){
+                Array.from(assigned.options).forEach(function(o){ o.selected = true; });
+              });
+            }
+          })();
+        </script>
       </fieldset>
     <?php endif; ?>
 
