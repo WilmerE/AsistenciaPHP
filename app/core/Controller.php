@@ -1,6 +1,9 @@
 <?php
 // Clase base para todos los controladores
 class Controller {
+    public function __construct() {
+        // base constructor left intentionally empty
+    }
     // Carga un modelo por nombre
     public function loadModel($model) {
         $file = __DIR__ . '/../models/' . $model . '.php';

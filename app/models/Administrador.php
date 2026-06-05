@@ -1,5 +1,6 @@
 <?php
 // Modelo para administrador, hereda de AuthUser
+require_once __DIR__ . '/AuthUser.php';
 class Administrador extends AuthUser {
     protected $table = 'auth_user'; // Hereda la tabla base
     // Métodos y atributos propios de administrador

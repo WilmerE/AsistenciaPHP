@@ -116,6 +116,17 @@ class AuthUser extends Model {
     public function getAll() {
         return $this->db->query("SELECT * FROM {$this->table}")->fetchAll();
     }
+
+    // Search users by name, username or email (simple autocomplete)
+    public function searchByName($q, $limit = 10) {
+        $q = trim($q);
+        if ($q === '') return [];
+        $like = '%' . $q . '%';
+        $sql = "SELECT id, username, first_name, last_name, email FROM {$this->table} WHERE CONCAT(first_name, ' ', last_name, ' ', username, ' ', email) LIKE ? LIMIT " . (int)$limit;
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([$like]);
+        return $stmt->fetchAll();
+    }
     // Agregar dirección
     public function addDireccion($userId, $tipo, $direccion) {
         $stmt = $this->db->prepare("INSERT INTO direccion (tipo_direccion, direccion, user_id) VALUES (?, ?, ?)");
@@ -217,37 +228,66 @@ class AuthUser extends Model {
     }
     // ...otros métodos comunes...
 
+    // Avatar helpers: get and update avatar stored on auth_user
+    public function getAvatarPath($userId) {
+        $stmt = $this->db->prepare("SELECT avatar_small, avatar FROM {$this->table} WHERE id=? LIMIT 1");
+        $stmt->execute([$userId]);
+        $r = $stmt->fetch();
+        if ($r) {
+            if (!empty($r['avatar_small'])) return '/uploads/perfiles/' . $r['avatar_small'];
+            if (!empty($r['avatar'])) return '/uploads/perfiles/' . $r['avatar'];
+        }
+        return '/uploads/perfiles/no_profile.jpg';
+    }
+
+    public function updateAvatarForUser($userId, $data) {
+        $fields = [];
+        $params = [];
+        if (isset($data['avatar'])) { $fields[] = 'avatar = ?'; $params[] = $data['avatar']; }
+        if (isset($data['avatar_small'])) { $fields[] = 'avatar_small = ?'; $params[] = $data['avatar_small']; }
+        if (isset($data['avatar_medium'])) { $fields[] = 'avatar_medium = ?'; $params[] = $data['avatar_medium']; }
+        if (isset($data['avatar_large'])) { $fields[] = 'avatar_large = ?'; $params[] = $data['avatar_large']; }
+        if (count($fields) === 0) return;
+        $params[] = $userId;
+        $sql = 'UPDATE ' . $this->table . ' SET ' . implode(', ', $fields) . ' WHERE id = ?';
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+    }
+
     // Obtiene usuarios por rol con búsqueda y paginado
     // $roleKey expected: 'Administradores','Docentes','Encargados','Estudiantes','Sin grupo'
     public function getUsersByRole($roleKey, $q = '', $offset = 0, $limit = 50) {
         $params = [];
         $like = '';
         if ($q !== '') {
-            $like = " AND (LOWER(CONCAT(au.first_name, ' ', au.last_name, ' ', au.username, ' ', au.email)) LIKE ? )";
-            $params[] = '%' . strtolower($q) . '%';
+            // usar COLLATE para ignore accents/case if supported by the DB charset
+            $like = " AND (CONCAT(au.first_name, ' ', au.last_name, ' ', au.username, ' ', au.email) COLLATE utf8mb4_general_ci LIKE ? )";
+            $params[] = '%' . $q . '%';
         }
+        // asegurar enteros
+        $offset = max(0, (int)$offset);
+        $limit = max(1, (int)$limit);
         switch ($roleKey) {
             case 'Administradores':
-                $sql = "SELECT au.* FROM auth_user au JOIN administrador a ON a.user_ptr_id = au.id WHERE 1=1 " . $like . " ORDER BY au.first_name, au.last_name LIMIT ?, ?";
+                $sql = "SELECT au.* FROM auth_user au JOIN administrador a ON a.user_ptr_id = au.id WHERE 1=1 " . $like . " ORDER BY au.first_name, au.last_name";
                 break;
             case 'Docentes':
-                $sql = "SELECT au.* FROM auth_user au JOIN docente d ON d.user_ptr_id = au.id WHERE 1=1 " . $like . " ORDER BY au.first_name, au.last_name LIMIT ?, ?";
+                $sql = "SELECT au.* FROM auth_user au JOIN docente d ON d.user_ptr_id = au.id WHERE 1=1 " . $like . " ORDER BY au.first_name, au.last_name";
                 break;
             case 'Encargados':
-                $sql = "SELECT au.* FROM auth_user au JOIN encargado e ON e.user_ptr_id = au.id WHERE 1=1 " . $like . " ORDER BY au.first_name, au.last_name LIMIT ?, ?";
+                $sql = "SELECT au.* FROM auth_user au JOIN encargado e ON e.user_ptr_id = au.id WHERE 1=1 " . $like . " ORDER BY au.first_name, au.last_name";
                 break;
             case 'Estudiantes':
-                $sql = "SELECT au.* FROM auth_user au JOIN estudiante s ON s.user_ptr_id = au.id WHERE 1=1 " . $like . " ORDER BY au.first_name, au.last_name LIMIT ?, ?";
+                $sql = "SELECT au.* FROM auth_user au JOIN estudiante s ON s.user_ptr_id = au.id WHERE 1=1 " . $like . " ORDER BY au.first_name, au.last_name";
                 break;
             case 'Sin grupo':
             default:
                 // Usuarios que no pertenecen a ninguna tabla de rol
-                $sql = "SELECT au.* FROM auth_user au LEFT JOIN administrador a ON a.user_ptr_id = au.id LEFT JOIN docente d ON d.user_ptr_id = au.id LEFT JOIN encargado e ON e.user_ptr_id = au.id LEFT JOIN estudiante s ON s.user_ptr_id = au.id WHERE a.user_ptr_id IS NULL AND d.user_ptr_id IS NULL AND e.user_ptr_id IS NULL AND s.user_ptr_id IS NULL " . $like . " ORDER BY au.first_name, au.last_name LIMIT ?, ?";
+                $sql = "SELECT au.* FROM auth_user au LEFT JOIN administrador a ON a.user_ptr_id = au.id LEFT JOIN docente d ON d.user_ptr_id = au.id LEFT JOIN encargado e ON e.user_ptr_id = au.id LEFT JOIN estudiante s ON s.user_ptr_id = au.id WHERE a.user_ptr_id IS NULL AND d.user_ptr_id IS NULL AND e.user_ptr_id IS NULL AND s.user_ptr_id IS NULL " . $like . " ORDER BY au.first_name, au.last_name";
                 break;
         }
-        // append offset/limit
-        $params[] = (int)$offset;
-        $params[] = (int)$limit;
+        // agregar LIMIT directamente (evita problemas con parámetros ligados en LIMIT)
+        $sql .= " LIMIT " . $offset . ", " . $limit;
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll();
@@ -257,8 +297,8 @@ class AuthUser extends Model {
         $params = [];
         $like = '';
         if ($q !== '') {
-            $like = " AND (LOWER(CONCAT(au.first_name, ' ', au.last_name, ' ', au.username, ' ', au.email)) LIKE ? )";
-            $params[] = '%' . strtolower($q) . '%';
+            $like = " AND (CONCAT(au.first_name, ' ', au.last_name, ' ', au.username, ' ', au.email) COLLATE utf8mb4_general_ci LIKE ? )";
+            $params[] = '%' . $q . '%';
         }
         switch ($roleKey) {
             case 'Administradores':

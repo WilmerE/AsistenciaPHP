@@ -202,5 +202,74 @@ class DashboardController extends Controller {
 
         require __DIR__ . '/../views/dashboard/edit_user.php';
     }
+
+    // Mostrar formulario para asignar una tarjeta (UID) a un usuario
+    public function assignCardForm($userId = null)
+    {
+        // require admin
+        $adminModel = $this->loadModel('Administrador');
+        $currentUserId = $_SESSION['user_id'];
+        if (!$adminModel->existsForUser($currentUserId)) {
+            header('HTTP/1.0 403 Forbidden'); echo 'Forbidden'; exit;
+        }
+
+        $userModel = $this->loadModel('AuthUser');
+        $user = null;
+        if ($userId) $user = $userModel->getById($userId);
+        require __DIR__ . '/../views/dashboard/assign_card.php';
+    }
+
+    // Procesar asignación (POST)
+    public function assignCard()
+    {
+        // require admin
+        $adminModel = $this->loadModel('Administrador');
+        $currentUserId = $_SESSION['user_id'];
+        if (!$adminModel->existsForUser($currentUserId)) {
+            header('HTTP/1.0 403 Forbidden'); echo json_encode(['error' => 'forbidden']); exit;
+        }
+
+        $uid = $_POST['uid'] ?? null;
+        $userId = $_POST['user_ptr_id'] ?? null;
+        $force = isset($_POST['force']) && $_POST['force'] == '1';
+        $note = $_POST['note'] ?? null;
+        header('Content-Type: application/json');
+        if (!$uid || !$userId) {
+            echo json_encode(['error' => 'missing_params']); return;
+        }
+
+        $cardModel = $this->loadModel('Card');
+        $assigned = $cardModel->assignToUser($uid, $userId, $note, $force);
+        if (!$assigned) {
+            $existing = $cardModel->findByUid($uid);
+            echo json_encode(['error' => 'already_assigned', 'assigned_to' => $existing ? $existing['user_ptr_id'] : null]);
+            return;
+        }
+
+        // Audit log in attendance_log
+        $logModel = $this->loadModel('AttendanceLog');
+        $logModel->record($uid, $userId, 'dashboard.assign', json_encode(['by' => $currentUserId, 'note' => $note]));
+
+        echo json_encode(['ok' => true]);
+    }
+
+    // AJAX: search users for autocomplete
+    public function searchUserAjax()
+    {
+        header('Content-Type: application/json');
+        $q = $_GET['q'] ?? '';
+        $userModel = $this->loadModel('AuthUser');
+        $rows = $userModel->searchByName($q, 20);
+        echo json_encode($rows);
+    }
+
+    // AJAX: get last scans
+    public function lastScansAjax()
+    {
+        header('Content-Type: application/json');
+        $log = $this->loadModel('AttendanceLog');
+        $rows = $log->getRecent(20);
+        echo json_encode($rows);
+    }
 }
 ?>
